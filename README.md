@@ -33,6 +33,8 @@ It brings this together with three other things in one app:
 - **Uses your own dictionaries.** Add tables, Yomitan dictionaries or dictionary PDFs, and their translations are used in the subtitles.
 - **Connects with an invitation code.** What is sent is subtitle text, your name and language settings, the titles of your topic materials, terms and names taken from them, and terms that come up in the conversation with their translations. It is encrypted, and your voice and the text of the materials are never sent. You can turn off sharing titles and terms.
 - **Lets you correct yourself.** Say "No, I mean ..." and the earlier line is dimmed and no longer used as context for later translations. At first this reaches back up to 3 of your own lines within 25 seconds. You can change how far in the settings.
+- **Reviews earlier translations.** While you are not speaking, Penelope translates your short lines again in light of what was said next. Only when the meaning changes, it adds the new translation after "Maybe" below the first one, on everyone's screen. It looks back up to 6 lines and 40 seconds. It does not catch everything, and a suggestion can be wrong.
+- **Marks words it may have misheard.** Words it is not sure about get a dotted underline. For now this works only for English with the recommended speech model, and a word with no underline can still be wrong.
 - **Works over Meet, Discord or a stream.** A subtitles-only window can be laid over video with OBS or similar.
 - **Keeps a record.** What was said and its translation are saved on your computer as XLIFF, a translation file format.
 
