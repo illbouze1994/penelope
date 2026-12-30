@@ -1,0 +1,31 @@
+# 組み立ての結果 / build output
+target/
+target-*/
+dist/
+# scripts/setup.sh が取ってくる外部の部品 / fetched by scripts/setup.sh
+/lib/sys/
+/lib/sherpa-*/
+/lib/mac/sh_arm64/
+/lib/mac/zig/
+/lib/mac/sdk/
+/lib/mac/cs/
+/lib/mac/haas/
+*.res
+# モデルと配布物 / models and packages
+*.gguf
+*.onnx
+*.zip
+*.exe
+*.dll
+*.dylib
+# 個人のもの: 設定、会話の記録、取り込んだ資料と辞書 / personal data
+/data/
+/kai/
+*.xliff
+*.wav
+.env*
+# 変換の規則は非公開 / the conversion rules are kept private
+/rs/kisoku/private/
+/rs/kisoku/tests/private_*.rs
+# 検査の道具（scripts/ が取ってくる） / tools fetched by scripts/
+/.tools/

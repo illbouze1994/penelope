@@ -1,0 +1,28 @@
+== 多言語の用語と言い回し ==
+- Basic vocabulary: TUFS Open Language Resources, Tokyo University of Foreign Studies, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Bond, Nomoto, Morgado da Costa, Bond (2020), "Linking the TUFS Basic Vocabulary to the Open Multilingual Wordnet". (変更: 一部の語だけを選び、訳を短く直した / Changes: selected words only, translations shortened)
+- 출처: 국립국어원, 「한국어 학습용 어휘 목록」(2003), 공공누리 제1유형. (日常の語かどうかの印に使った)
+- Terms and labels: Wikidata, CC0 1.0.
+- 日常の語かどうかの印の一部は、wordfreq (Robyn Speer, data CC BY-SA 4.0, https://github.com/rspeer/wordfreq) の頻度を見て付けた。頻度の表は入れていない。
+
+== 中国語の読み ==
+data/pinyin.txt は、pypinyin 0.56.0（https://github.com/mozillazg/python-pinyin）の字ごとの読みから、声調を除いて作った。
+The MIT License (MIT)
+
+Copyright (c) 2016 mozillazg, 闲耘 <hotoo.cn@gmail.com>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

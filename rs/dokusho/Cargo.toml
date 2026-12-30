@@ -1,0 +1,46 @@
+[package]
+name = "dokusho"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+
+[lib]
+name = "dokusho"
+path = "src/lib.rs"
+
+[[bin]]
+name = "dokusho"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rusqlite = { version = "0.44", features = ["bundled"] }
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "ndarray", "load-dynamic", "directml", "api-24"] }
+ndarray = "0.17"
+tokenizers = { version = "0.23", default-features = false, features = ["fancy-regex"] }
+half = "2"
+regex = "1"
+unicode-normalization = "0.1"
+memchr = "2"
+aho-corasick = "1"
+pdf_oxide = { version = "0.3", default-features = false, features = ["legacy-crypto"] }
+rayon = "1"
+arc-swap = "1"
+axum = { version = "0.8", features = ["multipart"] }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "macros"] }
+zip = { version = "9.10", default-features = false, features = ["deflate"] }
+calamine = "0.41"
+csv = "1"
+fancy-regex = "0.17"
+encoding_rs = "0.8"
+chardetng = "1"
+quick-xml = "0.43"
+scraper = { version = "0.29", default-features = false, features = ["errors"] }
+ego-tree = "0.11"
+ureq = { version = "3.6", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots", "gzip"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+
+[profile.release]
+debug = false

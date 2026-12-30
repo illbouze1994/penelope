@@ -1,0 +1,3 @@
+#!/bin/bash
+a=(); s=; for x in "$@"; do if [ -n "$s" ]; then s=; continue; fi; case "$x" in -arch|-isysroot|-target) s=1;; -mcpu=*|-march=*|-mtune=*|--target=*|-mmacosx-version-min=*|-search_paths_first|-Wl,-search_paths_first|-Wl,-headerpad_max_install_names) ;; *) a+=("$x");; esac; done
+exec "$(dirname "$0")"/../zig/ziglang/zig cc -target aarch64-macos.13.0 -mcpu=apple_m1 "${a[@]}"

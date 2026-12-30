@@ -1,0 +1,5 @@
+# Sample rules (English). Tab-separated. Not the rules used in the released app: a small example of the format
+@FILL	(?:um|uh|you know)
+do	clean	c1	(?i)(^|, )<FILL>, 	${1}	all
+pol	no	neg	p~(?i)\b(?:not|never)\b|n't\b
+pol	yes	pos

@@ -1,0 +1,104 @@
+diff -ruN a/src/ggml-cpu/ggml-cpu.c b/src/ggml-cpu/ggml-cpu.c
+--- a/src/ggml-cpu/ggml-cpu.c	2026-12-04 06:47:24.000000000 +0000
++++ b/src/ggml-cpu/ggml-cpu.c	2026-12-29 17:40:59.984416867 +0000
+@@ -498,6 +498,7 @@
+     atomic_int n_graph;       // updated when there is work to be done (i.e each graph) holds graph and active thread counts.
+     atomic_int GGML_CACHE_ALIGN n_barrier;
+     atomic_int GGML_CACHE_ALIGN n_barrier_passed;
++    atomic_int GGML_CACHE_ALIGN n_barrier_wait;   // Penelope: threads asleep in the barrier
+     atomic_int GGML_CACHE_ALIGN current_chunk; // currently processing chunk during Mat_Mul, shared between all the threads.
+ 
+     // these are atomic as an annotation for thread-sanitizer
+@@ -582,6 +583,9 @@
+ 
+ static struct ggml_state g_state = {0};
+ 
++// Penelope: how long to spin in the barrier. Shrinks when the other threads keep us waiting (busy PC), grows back otherwise
++static atomic_int barrier_spin = 100000;
++
+ void ggml_barrier(struct ggml_threadpool * tp) {
+     int n_threads = atomic_load_explicit(&tp->n_graph, memory_order_relaxed) & GGML_THREADPOOL_N_THREADS_MASK;
+     if (n_threads == 1) {
+@@ -602,12 +606,29 @@
+ 
+         // exit barrier (full seq-cst fence)
+         atomic_fetch_add_explicit(&tp->n_barrier_passed, 1, memory_order_seq_cst);
++        if (atomic_load_explicit(&tp->n_barrier_wait, memory_order_seq_cst) > 0) {
++            ggml_mutex_lock(&tp->mutex);
++            ggml_cond_broadcast(&tp->cond);
++            ggml_mutex_unlock(&tp->mutex);
++        }
+         return;
+     }
+ 
+     // wait for other threads
+-    while (atomic_load_explicit(&tp->n_barrier_passed, memory_order_relaxed) == n_passed) {
+-        ggml_thread_cpu_relax();
++    // Penelope: spin briefly, then sleep, so that a busy PC does not stall every step
++    const int spin = atomic_load_explicit(&barrier_spin, memory_order_relaxed);
++    if (spin < 100000) atomic_store_explicit(&barrier_spin, spin + 300, memory_order_relaxed);
++    for (int i = 0; atomic_load_explicit(&tp->n_barrier_passed, memory_order_relaxed) == n_passed; i++) {
++        if (i < spin) { ggml_thread_cpu_relax(); continue; }
++        atomic_store_explicit(&barrier_spin, spin > 2000 ? spin / 2 : 1000, memory_order_relaxed);
++        ggml_mutex_lock_shared(&tp->mutex);
++        atomic_fetch_add_explicit(&tp->n_barrier_wait, 1, memory_order_seq_cst);
++        while (atomic_load_explicit(&tp->n_barrier_passed, memory_order_seq_cst) == n_passed) {
++            ggml_cond_wait(&tp->cond, &tp->mutex);
++        }
++        atomic_fetch_add_explicit(&tp->n_barrier_wait, -1, memory_order_seq_cst);
++        ggml_mutex_unlock_shared(&tp->mutex);
++        break;
+     }
+ 
+     // exit barrier (full seq-cst fence)
+@@ -3367,7 +3388,7 @@
+ 
+     // This seems to make 0 ... 100 a decent range for polling level across modern processors.
+     // Perhaps, we can adjust it dynamically based on load and things.
+-    const uint64_t n_rounds = 1024UL * 128 * threadpool->poll;
++    const uint64_t n_rounds = threadpool->poll ? 2000 : 0; // Penelope: the caller is back within a moment or not at all
+ 
+     for (uint64_t i=0; !ggml_graph_compute_thread_ready(state) && i < n_rounds; i++) {
+         // No new work. Keep polling.
+@@ -3481,6 +3502,7 @@
+         threadpool->n_graph          = 0;
+         threadpool->n_barrier        = 0;
+         threadpool->n_barrier_passed = 0;
++        threadpool->n_barrier_wait   = 0;
+         threadpool->current_chunk    = 0;
+         threadpool->stop             = false;
+         threadpool->pause            = tpp->paused;
+@@ -3555,15 +3577,15 @@
+     int n_threads                               = cplan->n_threads;
+     struct ggml_threadpool * threadpool = cplan->threadpool;
+ 
+-    bool disposable_threadpool = false;
+-
+     if (threadpool == NULL) {
+         //GGML_PRINT_DEBUG("Threadpool is not specified. Will create a disposable threadpool : n_threads %d\n", n_threads);
+-        disposable_threadpool = true;
+-
+-        struct ggml_threadpool_params ttp = ggml_threadpool_params_default(n_threads);
+-        threadpool = ggml_threadpool_new_impl(&ttp, cgraph, cplan);
+-    } else {
++        // Penelope: keep the threads for the next graph instead of starting new ones for every word
++        static __thread struct ggml_threadpool * kept = NULL;
++        if (kept && kept->n_threads < n_threads) { ggml_threadpool_free(kept); kept = NULL; }
++        if (!kept) { struct ggml_threadpool_params ttp = ggml_threadpool_params_default(n_threads); kept = ggml_threadpool_new_impl(&ttp, cgraph, cplan); }
++        threadpool = kept;
++    }
++    {
+         // Reset some of the parameters that need resetting
+         // No worker threads should be accessing the parameters below at this stage
+         threadpool->cgraph           = cgraph;
+@@ -3615,10 +3637,6 @@
+ 
+     enum ggml_status ret = threadpool->ec;
+ 
+-    if (disposable_threadpool) {
+-        ggml_threadpool_free(threadpool);
+-    }
+-
+     return ret;
+ }
+ 

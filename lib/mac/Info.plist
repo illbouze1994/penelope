@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>Penelope</string>
+<key>CFBundleDisplayName</key><string>Penelope</string>
+<key>CFBundleIdentifier</key><string>app.penelope.subtitles</string>
+<key>CFBundleExecutable</key><string>Penelope</string>
+<key>CFBundleIconFile</key><string>Penelope</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>0.9.9</string>
+<key>CFBundleGetInfoString</key><string>Penelope 0.9.9 (ILBZ-0001)</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+<key>CFBundleDevelopmentRegion</key><string>ja</string>
+<key>CFBundleLocalizations</key><array><string>ja</string><string>en</string></array>
+<key>LSMinimumSystemVersion</key><string>14.2</string>
+<key>LSArchitecturePriority</key><array><string>arm64</string></array>
+<key>NSHighResolutionCapable</key><true/>
+<key>LSAppNapIsDisabled</key><true/>
+<key>NSMicrophoneUsageDescription</key><string>話した言葉を字幕にするために使います。声はこのMacの外に送りません。 / Used to turn your speech into subtitles. Your voice never leaves this Mac.</string>
+<key>NSLocalNetworkUsageDescription</key><string>同じWi-Fiにいる相手と字幕の文字をやり取りするために使います。 / Used to exchange subtitle text with others on the same Wi-Fi.</string>
+<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/><key>NSAllowsArbitraryLoadsInWebContent</key><true/></dict>
+</dict></plist>

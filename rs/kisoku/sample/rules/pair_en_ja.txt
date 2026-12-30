@@ -1,0 +1,3 @@
+# Sample. Fixed translations for an utterance that is only this phrase
+say	I see	なるほど。
+say	Thank you	ありがとう。

@@ -1,0 +1,15 @@
+Penelope (ILBZ-0001)
+Copyright 2026 illbouze (https://github.com/illbouze1994)
+
+The source code of Penelope is licensed under the Apache License 2.0 (see LICENSE).
+
+The following are not covered by that licence and keep their own terms:
+- rs/dokusho/assets/freq_en.tsv and freq_ja.tsv: made from wordfreq by Robyn Speer, CC BY-SA 4.0
+  (https://github.com/rspeer/wordfreq, https://creativecommons.org/licenses/by-sa/4.0/)
+- rs/kisoku/data/: made from the mozc dictionary and pypinyin (see rs/kisoku/NOTICE.txt)
+- rs/src/web/htmx.min.js: htmx, Zero-Clause BSD
+- lib/patches/: changes to llama.cpp and ggml (MIT), llama-cpp-sys-2 and haas-asr, under the terms of each project
+- lib/mac/licenses/: licence texts of the parts included in the released app
+- The Penelope name and logo (docs/images/logo-black.svg, docs/images/logo-white.svg, lib/mac/Penelope.icns)
+- The conversion rules and term tables used in the released app, which are not part of this source
+- The speech and translation models, which the app downloads from their publishers

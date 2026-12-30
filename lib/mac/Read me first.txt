@@ -1,0 +1,48 @@
+Penelope (Mac, trial version)
+
+Penelope turns what you say into subtitles in the language each person reads.
+You can speak Japanese, English, Chinese, Korean and 15 European languages, and read 53 languages. Languages other than Japanese and English are experimental.
+
+You need: a Mac with an M1 chip or later, macOS 14.2 or later, and at least 8 GB of memory and 3 GB of free space. It does not run on Intel Macs.
+
+■ Opening it for the first time
+1. Move Penelope to your Applications folder and double-click it.
+2. If macOS says it was not opened or cannot be verified, click Done. Do not click Move to Trash.
+   You see this because the app is not yet signed by a developer registered with Apple.
+3. Open Apple menu > System Settings > Privacy & Security. Scroll down to Security and click Open Anyway next to Penelope. Enter your Mac password if asked.
+   The button stays for about an hour after step 2. If it is gone, double-click the app again.
+4. When macOS asks to use the microphone, click Allow.
+5. Choose your name, your language and your microphone, then click Start.
+   The first time only, the speech and translation parts (0.9 to 1.6 GB) are downloaded from Hugging Face, where their makers publish them. Stay on Wi-Fi and wait. If you close the app, it continues next time.
+   After that, the subtitles appear in about 10 seconds.
+
+■ Updating to a newer version
+Close the app, move the new Penelope to your Applications folder and click Replace. Your settings, materials and downloaded parts are kept. You may have to repeat steps 2 and 3 and allow the microphone again.
+
+■ What to try
+- Does the window open?
+- When you speak, does the bar at the top move and the microphone name turn green?
+- Do you get English subtitles for Japanese speech, and Japanese subtitles for English speech? Are they fast enough?
+- Can you close the window and open the app again?
+- Drop the included "哲学の見本辞書.csv" onto "Dictionaries" on the "Materials & dictionaries" page and look up 志向性. Does the explanation appear, and does it go away after you press "Remove"?
+
+■ Adding your own dictionary
+No dictionary is included. Drop a dictionary file you own onto "Dictionaries" to look words up and to use it in the translation.
+Dictionary PDFs must be horizontal, in two columns, with headwords indented by one character. First check that you can copy text out of the PDF and paste it correctly into TextEdit. See Help in the app for details.
+
+■ If something goes wrong
+In Finder, choose Go > Go to Folder and enter this line:
+~/Library/Application Support/Penelope
+Send the file log.txt. It only contains your Mac model, timings and errors, not what you said.
+Please do not send "data" or "kai". They hold your conversations and the materials and dictionaries you added.
+
+■ Good to know
+- Your voice and subtitles are never sent anywhere for translation. Translation happens on this Mac.
+- Subtitle text, and names and terms from your materials that come up in the conversation, are sent, encrypted, only to the people you connect to. The materials themselves are not sent.
+- If you pass the app on, include the Licenses folder.
+- Your name and voice are not sent when the parts are downloaded.
+- A web page is fetched only when you add its address to "Materials".
+- To remove it, move Penelope and the "Penelope" folder above to the Trash.
+
+Translation: Built with PLaMo
+Product number: ILBZ-0001

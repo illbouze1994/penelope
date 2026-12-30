@@ -1,0 +1,5 @@
+#!/bin/bash
+# lld でつなぐ。使わない部分を落とし、使う関数だけを外から借りる
+M=$(cd "$(dirname "$0")/.."; pwd); a=(); s=; for x in "$@"; do if [ -n "$s" ]; then s=; continue; fi; case "$x" in -arch|-isysroot|-target) s=1;; -mmacosx-version-min=*|-mcpu=*) ;; *) a+=("$x");; esac; done
+n=-Wl,-no_exported_symbols; case "$*" in *exported_symbols_list*|*-dynamiclib*) n=;; esac
+exec clang -target arm64-apple-macos14.2 -fuse-ld=lld -isysroot $M/sdk -F$M/stub/F -L$M/sdk/usr/lib -Wl,-undefined,dynamic_lookup $n "${a[@]}" -lc++ -lc++abi

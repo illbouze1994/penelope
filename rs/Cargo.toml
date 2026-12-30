@@ -1,0 +1,36 @@
+[package]
+name = "dokushokai"
+version = "0.9.9"
+edition = "2024"
+license = "Apache-2.0"
+[dependencies]
+kisoku = { path = "kisoku" }
+dokusho = { path = "dokusho" }
+anyhow = "1"
+axum = "0.8"
+base64 = "0.22"
+iroh = "1.7"
+llama-cpp-sys-2 = { path = "../lib/sys" }
+sha1 = "0.11"
+sha2 = "0.11"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+sherpa-onnx = { version = "2.0.4", default-features = false, features = ["shared"] }
+symphonia = { version = "0.6", default-features = false, features = ["aac", "isomp4", "mp3", "wav", "pcm", "ogg", "vorbis", "flac"] }
+tokio = { version = "1", features = ["full"] }
+tower = { version = "0.5", features = ["util"] }
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+cpal = "0.18"
+tao = { version = "0.38", default-features = false, features = ["rwh_06"] }
+wry = "0.58"
+[target.'cfg(target_os = "macos")'.dependencies]
+muda = { version = "0.22", default-features = false }
+# 窓の動きを Linux で確かめるときだけ使う（cargo build --features gtk）
+[target.'cfg(target_os = "linux")'.dependencies]
+tao = { version = "0.38", default-features = false, features = ["rwh_06", "x11"], optional = true }
+wry = { version = "0.58", features = ["linux-body"], optional = true }
+[features]
+gtk = ["dep:tao", "dep:wry"]
+[profile.release]
+opt-level = 3
+

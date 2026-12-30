@@ -1,0 +1,45 @@
+﻿Penelope (Windows, trial version)
+
+Penelope turns what you say into subtitles in the language each person reads.
+You can speak Japanese, English, Chinese, Korean and 15 European languages, and read 53 languages. Languages other than Japanese and English are experimental.
+
+You need: Windows 11 or Windows 10 (64-bit), at least 8 GB of memory and 3 GB of free space. No GPU is needed.
+
+■ Opening it for the first time
+1. Right-click the zip, choose Extract All, and put the "Penelope" folder anywhere you like, such as the desktop.
+2. Double-click Penelope.exe in the folder.
+3. If you see "Windows protected your PC", click More info, then Run anyway.
+   You see this because the app does not have a developer signature yet.
+4. Choose your name, your language and your microphone, then click Start.
+   The first time only, the speech and translation parts (0.9 to 1.6 GB) are downloaded from Hugging Face, where their makers publish them. Stay on Wi-Fi and wait. If you close the app, it continues next time.
+   After that nothing is downloaded. Connecting to the others uses the internet.
+
+■ Updating to a newer version
+Close the app and copy the contents of the new "Penelope" folder over the old one. Your settings, materials and downloaded parts are kept.
+
+■ What to try
+- Does the window open?
+- When you speak, does the bar at the top move and the microphone name turn green?
+- Do you get English subtitles for Japanese speech, and Japanese subtitles for English speech? Are they fast enough?
+- Can you close the window and open the app again?
+- Drop the included "哲学の見本辞書.csv" onto "Dictionaries" on the "Materials & dictionaries" page and look up 志向性. Does the explanation appear, and does it go away after you press "Remove"?
+
+■ Adding your own dictionary
+No dictionary is included. Drop a dictionary file you own onto "Dictionaries" to look words up and to use it in the translation.
+Dictionary PDFs must be horizontal, in two columns, with headwords indented by one character. First check that you can copy text out of the PDF and paste it correctly into Notepad. See Help in the app for details.
+
+■ If something goes wrong
+Take a photo of the message on the screen and send it with log.txt from the "Penelope" folder. It only contains your Windows version, how the app started and closed, and errors, not what you said.
+Please do not send "data" or "kai". They hold your conversations and the materials and dictionaries you added.
+If your voice is not heard, open Windows Settings > Privacy & security > Microphone and turn on "Let desktop apps access your microphone".
+
+■ Good to know
+- Your voice and subtitles are never sent anywhere for translation. Translation happens on this PC.
+- Subtitle text, and names and terms from your materials that come up in the conversation, are sent, encrypted, only to the people you connect to. The materials themselves are not sent.
+- To pass the app on, give the original zip. After use, the folder holds your conversations and materials.
+- Your name and voice are not sent when the parts are downloaded.
+- A web page is fetched only when you add its address to "Materials".
+- To remove it, move the "Penelope" folder to the Recycle Bin.
+
+Translation: Built with PLaMo
+Product number: ILBZ-0001

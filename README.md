@@ -1,0 +1,82 @@
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-white.svg">
+    <img src="docs/images/logo-black.svg" alt="Penelope" width="480">
+  </picture>
+</h1>
+
+English | [日本語](README.ja.md)
+
+Penelope is a general-purpose, local, two-way translation app for people who speak different languages. What you say is translated entirely on your own computer and appears at once as a subtitle in the language the other person reads.
+
+![The subtitle screen, with Japanese speech translated into English](docs/images/subtitles.en.webp)
+
+## What makes Penelope different
+
+**Your own documents and dictionaries become the context of the conversation.** Add meeting papers, articles, books or your own glossary, and Penelope uses the names and technical terms in them both to hear and to translate. It also uses the terms and names that come up on the other person's side while you are connected.
+
+It brings this together with three other things in one app:
+
+- **Local.** Speech recognition and translation both run on your computer. You need no GPU and no translation service subscription.
+- **Two-way.** Each person speaks and reads their own language. You connect with an invitation code.
+- **Fast.** Penelope puts keeping the conversation going ahead of capturing every nuance.
+
+## What it does
+
+- **Turns speech into subtitles in the other person's language.** You can speak Japanese, English, Chinese, Korean and 15 European languages, and read 53. Languages other than Japanese and English are experimental.
+- **Keeps your voice on your computer.** Speech recognition and translation both run locally. No GPU is needed.
+- **Uses your own documents.** Add books or handouts, and Penelope uses them to hear and translate names and terms correctly. You can search inside them too.
+- **Uses your own dictionaries.** Add tables, Yomitan dictionaries or dictionary PDFs, and their translations are used in the subtitles.
+- **Connects with an invitation code.** Only subtitle text, and the terms and names that come up in the conversation, are sent, encrypted.
+- **Works over Meet, Discord or a stream.** A subtitles-only window can be laid over video with OBS or similar.
+- **Keeps a record.** What was said and its translation are saved on your computer as XLIFF, a translation file format.
+
+![The subtitles-only window. The green background is removed in OBS](docs/images/overlay.webp)
+
+## How to use it
+
+1. Download the zip for your computer from [Releases](../../releases) and extract it.
+2. Open `Penelope`. It is not signed yet, so you will see a warning the first time. "Read me first.txt" in the zip explains how to open it.
+3. Choose your name, your language and your microphone, then press Start. The first time only, 0.9 to 1.6 GB of speech and translation parts are downloaded.
+4. On the Connect page, copy the invitation code and send it. The other person pastes it into their app and presses Join.
+5. Start talking, and the subtitles appear.
+
+| | You need |
+|---|---|
+| Windows | Windows 10 or 11 (64-bit, CPU with AVX2), 8 GB of memory, 3 GB of free space |
+| Mac | Apple Silicon, macOS 14.2 or later |
+
+The Help page in the app has the details.
+
+## Core concept
+
+- Don't try to translate nuance in real time.
+- Settle the context, and keep updating it.
+- Then translate at blazing speed.
+
+## Philosophical background
+
+The ideas that inspired Penelope:
+
+- Hiroki Azuma's reading of Derrida, especially his discussion of correctability
+- The later Wittgenstein's account of language games
+- Jacques Derrida's discussion of communication without presence in *The Post Card*
+- Richard Rorty's view that what matters in communication is that it continues, not that it reaches a final decision
+
+## Development
+
+- Building: [docs/build.md](docs/build.md) (Japanese)
+- Checks: `scripts/check.sh`, the same locally and in CI. See [docs/checks.md](docs/checks.md) (Japanese)
+
+The conversion rules and term tables used in the released app are not public. This source builds and runs with a small set of sample rules, but its subtitles are not as good as the released app's.
+
+## What it is built on
+
+Built with PLaMo
+
+Translation uses PLaMo 3 Translate; speech recognition uses Haas-ja, Parakeet TDT and SenseVoice. Each model has its own terms, and PLaMo has conditions for commercial use. Sources and licences for the models, dictionary data and programs are in [lib/mac/licenses](lib/mac/licenses) and [rs/kisoku/NOTICE.txt](rs/kisoku/NOTICE.txt).
+`rs/dokusho/assets/freq_en.tsv` and `freq_ja.tsv` were made from [wordfreq](https://github.com/rspeer/wordfreq) by Robyn Speer and are under CC BY-SA 4.0.
+
+The source code of Penelope is under the [Apache License 2.0](LICENSE). It does not cover the data above, the unpublished rules or the models. See [NOTICE](NOTICE).
+
+Product number: ILBZ-0001

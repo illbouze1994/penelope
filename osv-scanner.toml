@@ -1,0 +1,9 @@
+# High以上で、直した版も避ける方法もないものだけを、期限を決めてここで外す。期限が過ぎると、検査はまた不合格になる。
+# Only for High-or-above findings with no fix and no workaround. When ignoreUntil passes, the check fails again.
+#
+# [[IgnoredVulns]]
+# id = "RUSTSEC-0000-0000"
+# ignoreUntil = 2027-01-31        # 長くても30日先まで / at most 30 days ahead
+# reason = "直した版がまだ無い。使っている経路と、その間の備えをここに書く"
+
+# いま外しているものはありません / nothing is ignored at the moment

@@ -1,0 +1,47 @@
+diff -ruN a/Cargo.toml b/Cargo.toml
+--- a/Cargo.toml	2026-12-30 00:48:55.213113391 +0000
++++ b/Cargo.toml	2026-12-30 00:48:55.215031152 +0000
+@@ -53,7 +53,7 @@
+ common = []
+ cuda = []
+ cuda-no-vmm = ["cuda"]
+-default = ["common"]
++default = []
+ dynamic-backends = ["dynamic-link"]
+ dynamic-link = []
+ metal = []
+diff -ruN a/build.rs b/build.rs
+--- a/build.rs	2026-12-30 00:48:55.208786593 +0000
++++ b/build.rs	2026-12-30 00:48:55.211055732 +0000
+@@ -886,6 +886,8 @@
+ 
+     if matches!(target_os, TargetOs::Apple(_)) {
+         config.define("GGML_BLAS", "OFF");
++        config.define("GGML_METAL", "OFF"); // GPUなしで動かす
++        config.define("GGML_ACCELERATE", "OFF"); config.define("GGML_NATIVE", "OFF");
+     }
+ 
+     // watchOS has no Metal framework, so disable the Metal backend there.
+@@ -1195,7 +1197,7 @@
+     // Android doesn't have OpenMP support AFAICT and openmp is a default feature. Do this here
+     // rather than modifying the defaults in Cargo.toml just in case someone enables the OpenMP feature
+     // and tries to build for Android anyway.
+-    if cfg!(feature = "openmp") && !matches!(target_os, TargetOs::Android | TargetOs::Emscripten) {
++    if cfg!(feature = "openmp") && !matches!(target_os, TargetOs::Android | TargetOs::Emscripten | TargetOs::Apple(_)) {
+         config.define("GGML_OPENMP", "ON");
+     } else {
+         config.define("GGML_OPENMP", "OFF");
+@@ -1517,10 +1519,10 @@
+             println!("cargo:rustc-link-lib=framework=Foundation");
+             // watchOS has no Metal; skip the Metal frameworks there.
+             if !matches!(variant, AppleVariant::WatchOS) {
+-                println!("cargo:rustc-link-lib=framework=Metal");
+-                println!("cargo:rustc-link-lib=framework=MetalKit");
++                
++                
+             }
+-            println!("cargo:rustc-link-lib=framework=Accelerate");
++            
+             println!("cargo:rustc-link-lib=c++");
+         }
+         TargetOs::Android => {

@@ -1,0 +1,34 @@
+diff -ruN a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt	2026-12-29 05:34:55.576578693 +0000
++++ b/CMakeLists.txt	2026-12-29 10:50:05.436695818 +0000
+@@ -28,10 +28,6 @@
+ set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+ set(GGML_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+ set(GGML_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+-if(APPLE)
+-    set(GGML_METAL ON CACHE BOOL "" FORCE)
+-    set(GGML_METAL_EMBED_LIBRARY ON CACHE BOOL "" FORCE)
+-endif()
+ if(HAAS_GGUF_BLAS)
+     set(GGML_BLAS ON CACHE BOOL "" FORCE)
+ endif()
+@@ -66,19 +62,6 @@
+     src/npy.cpp
+ )
+ target_link_libraries(haas-gguf PRIVATE ggml)
+-if(APPLE)
+-    # Accelerate for cblas_sgemv (decoder) and vDSP FFT (mel frontend).
+-    target_link_libraries(haas-gguf PRIVATE "-framework Accelerate")
+-    target_compile_definitions(haas-gguf PRIVATE HAAS_USE_ACCELERATE ACCELERATE_NEW_LAPACK)
+-elseif(HAAS_GGUF_BLAS)
+-    find_package(BLAS)
+-    include(CheckIncludeFile)
+-    check_include_file(cblas.h HAAS_HAVE_CBLAS_H)
+-    if(BLAS_FOUND AND HAAS_HAVE_CBLAS_H)
+-        target_link_libraries(haas-gguf PRIVATE ${BLAS_LIBRARIES})
+-        target_compile_definitions(haas-gguf PRIVATE HAAS_USE_CBLAS)
+-    endif()
+-endif()
+ haas_target_options(haas-gguf)
+ 
+ enable_testing()

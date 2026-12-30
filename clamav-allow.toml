@@ -1,0 +1,8 @@
+# 誤検知と確かめたものだけを、期限を決めてここで外す。書いたファイルと名前の組だけが対象で、期限が過ぎると不合格に戻る。
+# Confirmed false positives only. Applies to exactly this file and signature, until the date.
+#
+# [[allow]]
+# signature = "Win.Example.Name"
+# sha256 = "検出されたファイルのSHA-256"
+# until = 2027-01-31
+# reason = "誤検知と確かめた方法をここに書く"

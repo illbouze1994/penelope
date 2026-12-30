@@ -1,0 +1,32 @@
+Penelope はつぎの部品を使っています。 / Penelope uses the following parts.
+翻訳、聞き取り、資料の検索のモデルは、はじめて開いたときに公開元からダウンロードします。版と照合値（SHA-256）をアプリに控えてあり、違うものは使いません。
+英語と欧州の言葉、中国語、韓国語の聞き取りと、資料の検索のモデルは、作者本人ではなく、変換した人（csukuangfj、Xenova）が配っているものです。
+2026年12月29日の時点で、どのファイルも Hugging Face の安全検査で危険とは出ていません。照合値で分かるのは、控えた時点と同じ中身かどうかまでです。
+The translation, speech and material search models are downloaded from their publishers the first time you open the app. Penelope keeps their versions and SHA-256 checksums and refuses anything different.
+The speech models for English, European languages, Chinese and Korean, and the search model, are published by the people who converted them (csukuangfj, Xenova), not by the original authors.
+As of 29 December 2026, Hugging Face's security scans reported nothing dangerous in these files. A checksum only shows that a file is the same as when it was recorded.
+
+Built with PLaMo
+
+翻訳 / Translation: PLaMo 3 Translate 0.8B (GGUF Q4_K_M), Preferred Networks, Inc.
+  https://huggingface.co/pfnet/plamo-3-translate-0.8b-GGUF
+  PLaMo Community License。このアプリを受け取った人も、この使用条件を守ってください。
+  個人の利用と学術の利用は無料です。商用に使うには、事前の登録などの条件があります。
+  If you receive this app, the PLaMo Community License applies to you too. Personal and academic use is free. Commercial use has conditions, including prior registration.
+日本語の聞き取り / Japanese speech: Haas-ja-v1.5, Third Intelligence. Apache License 2.0 (GGUF)
+  https://huggingface.co/third-intelligence/Haas-ja-v1.5
+  haas-gguf: 同じ作者のプログラムを、GPUを使わない設定で組み上げたもの / built from the authors' source with GPU support turned off
+英語と欧州の言葉の聞き取り / English and European speech: Parakeet TDT 0.6B v2 and v3, NVIDIA. CC BY 4.0 (converted to ONNX int8 by the sherpa-onnx project)
+  https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2   https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3   https://creativecommons.org/licenses/by/4.0/
+中国語と韓国語の聞き取り、日本語と英語の二つ目の聞き取り / Chinese and Korean speech, and second speech model for Japanese and English: SenseVoiceSmall by FunAudioLLM / FunASR, Alibaba Group (converted to ONNX int8 by the sherpa-onnx project)
+  https://huggingface.co/FunAudioLLM/SenseVoiceSmall
+  https://github.com/QwenAudio/SenseVoice/blob/main/MODEL_LICENSE.md
+本の検索 / Book search: paraphrase-multilingual-MiniLM-L12-v2, sentence-transformers. Apache License 2.0 (ONNX, quantized)
+  https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+声の区切り / Voice activity: Silero VAD. MIT
+語の出やすさの表 / Word frequency tables: made from wordfreq by Robyn Speer. CC BY-SA 4.0
+  https://github.com/rspeer/wordfreq   https://creativecommons.org/licenses/by-sa/4.0/
+用語と言い回し / Terms and expressions in other languages: see "Terms and expressions.txt" (includes TUFS Open Language Resources, CC BY 4.0)
+漢字の読みの表 / Kanji reading tables: made from the open source mozc dictionary by Google and others (see "mozc dictionary.txt")
+  https://github.com/google/mozc
+プログラム / Programs: llama.cpp and ggml (MIT), sherpa-onnx (Apache License 2.0), ONNX Runtime (MIT), htmx (0BSD), and the Rust crates listed in "Rust crates.txt"
