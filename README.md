@@ -15,7 +15,9 @@ Conversations change as they go, so Penelope doesn't treat a subtitle as the las
 
 ## What makes Penelope different
 
-**Your own documents and dictionaries become the context of the conversation.** Add meeting papers, articles, books or your own glossary, and Penelope uses the names and technical terms in them both to hear and to translate. It also uses the terms and names that come up on the other person's side while you are connected.
+**Your own documents and dictionaries become the context of the conversation.** Add meeting papers, articles, books or your own glossary, and Penelope uses the names and technical terms in them both to hear and to translate.
+
+**Connected people share that context.** The titles and main terms of the materials each person has chosen, and the terms that come up as you talk, help everyone's speech recognition and translation. If your own materials have the same term, your translation is used. For now, only Japanese and English terms are shared.
 
 It brings this together with three other things in one app:
 
@@ -29,7 +31,8 @@ It brings this together with three other things in one app:
 - **Keeps your voice on your computer.** Speech recognition and translation both run locally. No GPU is needed.
 - **Uses your own documents.** Add books or handouts, and Penelope uses them to hear and translate names and terms correctly. You can search inside them too.
 - **Uses your own dictionaries.** Add tables, Yomitan dictionaries or dictionary PDFs, and their translations are used in the subtitles.
-- **Connects with an invitation code.** Only subtitle text, and the terms and names that come up in the conversation, are sent, encrypted.
+- **Connects with an invitation code.** What is sent is subtitle text, your name and language settings, the titles of your topic materials, and terms and names taken from them. It is encrypted, and your voice and the text of the materials are never sent. You can turn off sharing titles and terms.
+- **Lets you correct yourself.** Say "No, I mean ..." and the earlier line is dimmed and no longer used as context for later translations. At first this reaches back up to 3 of your own lines within 25 seconds. You can change how far in the settings.
 - **Works over Meet, Discord or a stream.** A subtitles-only window can be laid over video with OBS or similar.
 - **Keeps a record.** What was said and its translation are saved on your computer as XLIFF, a translation file format.
 
