@@ -13,6 +13,8 @@ You need: Windows 11 or Windows 10 (64-bit), at least 8 GB of memory and 3 GB of
 4. Choose your name, your language and your microphone, then click Start.
    The first time only, the speech and translation parts (0.9 to 1.6 GB) are downloaded from Hugging Face, where their makers publish them. Stay on Wi-Fi and wait. If you close the app, it continues next time.
    After that nothing is downloaded. Connecting to the others uses the internet.
+5. If Windows asks "Do you want to allow public and private networks to access this app?", click Allow.
+   This is Windows Firewall. It appears because Penelope connects directly to the other person's app. If your work or school PC does not let you allow it, or you click Cancel, connecting may be harder.
 
 ■ Updating to a newer version
 Close the app and copy the contents of the new "Penelope" folder over the old one. Your settings, materials and downloaded parts are kept.

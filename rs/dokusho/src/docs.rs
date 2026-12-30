@@ -313,7 +313,7 @@ re!(CH, r"^(?:第\s*[0-9０-９一二三四五六七八九十百]+\s*[章部節�
     re!(LINK, r"!?\[([^\]]*)\]\([^)]*\)"); re!(MARK, r"^(?:[-*+・]|\d+[.)])\s+|^>\s*"); re!(EMPH, r"\*\*|__|`"); re!(RULE, r"^\|?[\s:|-]+\|?$");
     let mut d = Doc { kind: "section", units: vec![Unit::default()], ..Default::default() };
     let (mut code, mut open) = (false, false);
-    let mut blank = true;
+    let mut blank = true; let (mut first, mut top) = (false, true); // すぐ前の行が、文書の1行目か
     for l in t.lines() {
         let gap = std::mem::replace(&mut blank, l.trim().is_empty());
         if md && l.trim_start().starts_with("```") { code = !code; open = false; continue; }
@@ -326,13 +326,14 @@ re!(CH, r"^(?:第\s*[0-9０-９一二三四五六七八九十百]+\s*[章部節�
         // 途中で折り返した行は、つないで1つの文にする
         let last = u.lines.last().filter(|_| open && !item && !code && !l.starts_with(['　', '\t'])).cloned();
         match last {
-            Some(p) if !p.ends_with(['。', '！', '？', '.', '!', '?', ':', '：', '」']) => {
+            // 1行目がひときわ短ければ、折り返しではなく題名とみなす
+            Some(p) if !(first && p.chars().count() <= 40 && s.chars().count() * 2 > p.chars().count() * 3) && !p.ends_with(['。', '！', '？', '.', '!', '?', ':', '：', '」']) => {
                 let sep = if p.chars().last().is_some_and(|c| !c.is_ascii()) && s.chars().next().is_some_and(|c| !c.is_ascii()) { "" } else { " " };
                 *u.lines.last_mut().unwrap() = format!("{p}{sep}{s}");
             }
             _ => u.lines.push(s),
         }
-        open = true;
+        first = std::mem::replace(&mut top, false); open = true;
     }
     if md { d.title = d.units.iter().map(|u| u.head.clone()).find(|x| !x.is_empty()); }
     d
@@ -546,6 +547,7 @@ mod tests {
         assert_eq!(d.units[0].lines[0], "思考の風が吹くと、固まった概念が溶けていく。");
         assert!(d.ja());
         let b = d.book(); assert_eq!(b.labels, [Some(1), Some(2)]); assert_eq!(b.sents[1].pdf, 1);
+        assert_eq!(plain("現象学の入門\nエトムント・フッサール（Edmund Husserl）は、現象学を始めた人だ。\n", false).units[0].lines, ["現象学の入門", "エトムント・フッサール（Edmund Husserl）は、現象学を始めた人だ。"]);
         let d = plain("# Notes\n\n- **natality** is about [beginnings](http://e.com).\n\n## Terms\nMore text here.\n", true);
         assert_eq!((d.title.as_deref(), d.units[0].lines[1].as_str(), d.units.len()), (Some("Notes"), "natality is about beginnings.", 2));
         let d = plain(&"長い文章が続いていく。\n\n".repeat(2000), false);

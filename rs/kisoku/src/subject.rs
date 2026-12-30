@@ -32,7 +32,7 @@ impl Who<'_> {
                 let say = has_(k!("s.say"), &x); let life = has_(k!("s.life"), &out); let w = self.asked(prev); let p = w.clone().or_else(|| self.near(prev, life));
                 let mut go = life; if w.is_some() && has_(k!("s.pred"), &x) && !has_(k!("s.exist"), &out) { go = true } if quoted && has_(k!("s.say3"), &body) { go = p.is_some() }
                 match p {
-                    Some(p) if go || say => { if !has_(k!("s.self"), &p) { x = format!("{head}{p}{wa}{body}"); used.push("s2") } }
+                    Some(p) if go || say => { if !has_(k!("s.self"), &p) && !body.starts_with(&format!("{p}{wa}")) { x = format!("{head}{p}{wa}{body}"); used.push("s2") } }
                     Some(p) if has_(k!("s.tell2"), &x) && !has_(k!("s.ga"), &out) => maybe = Some(format!("{head}{p}{wa}{body}")),
                     // 誰も出ていなければ、題材の書き手の生涯の話とみなす。書き手が分からない題材では何もしない
                     None if life && !quoted && self.last(&out, false).is_none_or(|_| say) && (say || has_(k!("s.tell"), &x)) && self.author.is_some() => { x = format!("{head}{}{wa}{body}", self.author.unwrap_or("")); used.push("s2") }

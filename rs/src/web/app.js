@@ -2,7 +2,8 @@
 document.addEventListener('htmx:configRequest', e => { if (e.detail.verb == 'get') e.detail.parameters._ = Date.now() });
 // プルダウンを開いている間は、自動の書き直しで閉じないようにする
 document.addEventListener('htmx:beforeSwap', e => { const s = document.activeElement; if (e.detail.requestConfig.verb == 'get' && s && s.tagName == 'SELECT' && e.detail.target.contains(s)) e.detail.shouldSwap = false });
-document.addEventListener('change', e => { if (e.target.tagName == 'SELECT') e.target.blur() });
+// 自動で書き直す所のプルダウンは、選び終えたら手放す。ほかは、キーボードで続けて動かせるように持ったままにする
+document.addEventListener('change', e => { if (e.target.tagName == 'SELECT' && e.target.closest('#hon-list, #hon-jisho, #pick')) e.target.blur() });
 // 字幕の追いかけと、ファイルの送り方。画面はアプリの中から渡すので、流し込みの代わりに、変わるまで待つ取り方をする
 const have = () => [...document.querySelectorAll('[data-h]')].map(e => e.id + '.' + e.dataset.h).join();
 async function follow(q) {

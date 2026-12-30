@@ -78,7 +78,9 @@ fn open(ev: &EventLoopWindowTarget<Cmd>, cx: &mut wry::WebContext, page: &Result
     }); }).with_url(format!("{BASE}{}", if over { "over" } else { "" })) } };
     #[cfg(target_os = "linux")] let v = { use {tao::platform::unix::WindowExtUnix, wry::WebViewBuilderExtUnix}; v.build_gtk(w.default_vbox().unwrap()) }; #[cfg(not(target_os = "linux"))] let v = v.build(&w);
     match v { Err(e) if cfg!(windows) && n < 20 && wry::webview_version().is_ok() => { n += 1; eprintln!("窓の中身を作り直します（{n}回目）: {e}"); std::thread::sleep(std::time::Duration::from_millis(500)) } v => break v } };
-    Ok((v.map_err(|e| anyhow!("{e}")).context(if cfg!(windows) { l("窓の中身を出せません。Microsoft Edge WebView2 が入っているか確かめてください", "Cannot show the window contents. Please check that Microsoft Edge WebView2 is installed") } else { l("窓の中身を出せません", "Cannot show the window contents") })?, w))
+    // 部品が無いだけなら、英語の元の知らせは記録にだけ残し、入れ方を言う
+    if let Err(e) = &v { if cfg!(windows) && wry::webview_version().is_err() { eprintln!("WebView2: {e}"); return Err(anyhow!("{}", l("画面を出すのに要る Microsoft Edge WebView2 が、このPCに入っていません。\n\n次のページの「Evergreen Bootstrapper（ブートストラップ）」を入れてから、もう一度開いてください。無料です。\nhttps://developer.microsoft.com/microsoft-edge/webview2/", "Penelope needs Microsoft Edge WebView2 to show its window, and it is not installed on this PC.\n\nInstall the \"Evergreen Bootstrapper\" from the page below, then open Penelope again. It is free.\nhttps://developer.microsoft.com/microsoft-edge/webview2/"))) } }
+    Ok((v.map_err(|e| anyhow!("{e}")).context(l("窓の中身を出せません", "Cannot show the window contents"))?, w))
 }
 /// 画面の用意ができるのを待って窓を開く。できないまま終われば何も出さない
 pub fn run(page: Receiver<Result<Arc<Door>>>, dir: &Path) -> Result<()> {

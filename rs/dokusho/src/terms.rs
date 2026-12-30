@@ -59,7 +59,9 @@ pub fn beside(c: &Connection, id: &str, ja: bool, table: &[(String, String)]) ->
             // 後ろから、漢字かカタカナが続く所までを語とみなす
             let a = v.iter().rposition(|c| hira(*c)).map_or(0, |i| i + 1);
             if a == v.len() || v.len() - a > 14 { continue; }
-            let word: String = v[a..].iter().collect();
+            let mut word: String = v[a..].iter().collect();
+            // 「入門エトムント・フッサール（Edmund Husserl）」のように、前の語とつながった人名。音の合うカタカナの所だけを採る
+            let k = v.iter().rposition(|c| !kata(*c) && *c != '・').map_or(0, |i| i + 1); let tail: String = v[k..].iter().collect(); let trim = k > a && v.len() - k > 2 && en.starts_with(char::is_uppercase) && sound(en, &tail) >= 0.5; if trim { word = tail; }
             let kat = word.chars().all(|c| kata(c) || c == '・');
             let before = if a > 0 { Some(v[a - 1]) } else { t[..x.get(2).unwrap().start()].chars().last() };
             let edge = before.is_none_or(|c| "はがをにもとやでる".contains(c) || !hira(c) && !kanji(c) && !kata(c));
@@ -68,7 +70,7 @@ pub fn beside(c: &Connection, id: &str, ja: bool, table: &[(String, String)]) ->
             let caps = en.starts_with(char::is_uppercase);
             if en.split(' ').count() == 1 && en.chars().skip(1).any(char::is_uppercase) { continue; }
             if kat && sound(en, &word) < 0.5 { continue; }
-            put(en, &word, edge && v.len() - a > 1 && (kat || !caps), at);
+            put(en, &word, (edge || trim) && v.len() - a > 1 && (kat || !caps), at);
         }
         for x in EJ.captures_iter(t) { let e = x[1].trim(); if e.split(' ').any(|w| STOP.contains(w.to_lowercase().as_str())) { continue; } let kat = x[2].chars().all(|c| kata(c) || c == '・'); if kat && sound(e, &x[2]) < 0.5 { continue; } put(e, &x[2], e.split(' ').count() < 4 && (kat || !e.starts_with(char::is_uppercase)), at); }
     }
@@ -422,4 +424,11 @@ fn expressions(s: &Shelf, c: &Connection, id: &str, tr: &[String], jw: &HashMap<
     }
     if tot > 0 { let b = jw.iter().filter(|x| *x.1 >= 5 && x.0.chars().count() >= 4 && !u.contains_key(x.0)).map(|x| (x.0.clone(), *x.1)).collect(); dump("expressions_ja.tsv", u, b, &FJA, false, tot)?; }
     Ok(())
+}
+
+/// 題名や前の語とつながった人名は、名前の所だけを採る
+#[test] fn names_beside() {
+    let c = Connection::open_in_memory().unwrap(); c.execute_batch("create table pages(src,pdf,label); create table sents(src,n,pdf,text); create table terms(src text,term text,sub text,part text,pages text,tr text,tr_src text,weight real,how text); insert into pages values('a',1,'1');").unwrap();
+    for (i, t) in ["現象学の入門エトムント・フッサール（Edmund Husserl）は、現象学を始めた人だ。", "哲学者マルティン・ハイデガー（Martin Heidegger）の本を読む。", "志向性（intentionality）を考える。"].iter().enumerate() { c.execute("insert into sents values('a',?,1,?)", params![i as i64, t]).unwrap(); }
+    beside(&c, "a", true, &[]).unwrap(); let mut v: Vec<String> = c.prepare("select term from terms").unwrap().query_map([], |r| r.get(0)).unwrap().map(|x| x.unwrap()).collect(); v.sort(); assert_eq!(v, ["エトムント・フッサール", "マルティン・ハイデガー", "志向性"]);
 }
