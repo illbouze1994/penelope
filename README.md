@@ -9,6 +9,8 @@ English | [日本語](README.ja.md)
 
 Penelope is a general-purpose, local, two-way translation app for people who speak different languages. What you say is translated entirely on your own computer and appears at once as a subtitle in the language the other person reads.
 
+Conversations change as they go, so Penelope doesn't treat a subtitle as the last word. When it notices that you have rephrased something, it marks the earlier subtitle as said again and translates what follows with the new wording in mind. It picks up the background from the documents and dictionaries you already have, so there is no need to type in terms one by one. Misspeak, or change your mind, and you can simply keep talking.
+
 ![The subtitle screen, with Japanese speech translated into English](docs/images/subtitles.en.webp)
 
 ## What makes Penelope different
