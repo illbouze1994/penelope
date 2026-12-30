@@ -11,6 +11,10 @@ You can add PDF, PowerPoint (.pptx), Word (.docx), Excel (.xlsx), CSV, text, HTM
 Ticked items are the topic of the conversation. Penelope uses them to know what you are talking about, so names and terms are heard and translated correctly. You can also search inside them.
 The titles of your topic materials, and terms and names taken from them, also help the people you are connected to. They are updated when you change the topic or when a new term comes up. If your own materials have the same term, yours is used.
 "Shared context" on the "Connect" page shows what is shared, and you can turn sharing off. The text of the materials is never sent. Dictionary translations are sent only for words that come up in the conversation.
+If you add both an original and its translation, choose the original in "Translation of" next to the translated book to see matching passages.
+Subtitles work without any materials.
+You cannot add: files with only images (run text recognition, OCR, first), old .ppt .doc .xls files, pages that need a login, and pages that build their content after opening.
+There is no way to delete an added item yet. Untick it to take it out of the topic.
 
 ■ Correct yourself
 If you misspeak, just say it again, for example "No, I mean ...". The earlier line is dimmed and no longer used as context for later translations.
@@ -23,10 +27,6 @@ In English conversations we measured, about 7 in 10 underlined words were really
 ■ Reviewing earlier translations
 A short line sometimes makes sense only after you hear what comes next. While nobody is speaking, Penelope translates your own lines again, up to 6 lines and 40 seconds back. Only when the meaning changes, it adds the new translation after "Maybe" below the first one, on everyone's screen and in the record.
 It does not catch everything, and the suggestion can be wrong. You can turn this off under "Reviewing translations" in "Settings".
-If you add both an original and its translation, choose the original in "Translation of" next to the translated book to see matching passages.
-Subtitles work without any materials.
-You cannot add: files with only images (run text recognition, OCR, first), old .ppt .doc .xls files, pages that need a login, and pages that build their content after opening.
-There is no way to delete an added item yet. Untick it to take it out of the topic.
 
 ■ Add a dictionary
 No dictionary is included. Drop a dictionary file you own onto "Dictionaries" on the "Materials & dictionaries" page to use it.
