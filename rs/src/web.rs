@@ -53,12 +53,33 @@ pub fn shell(at: &str, body: &str) -> String {
 fn copy(v: &str) -> String { format!("<input class=copy readonly value='{}' onclick=\"this.select();document.execCommand('copy');this.nextElementSibling.textContent='{}'\"><em></em>", esc(v), l("コピーしました", "Copied")) }
 async fn home(State((a, _)): S) -> Html<String> { let look = a.look.read().unwrap().tint(); Html(shell("/", &format!("<style>{look}</style>{}<main class=talk><div id=rows></div></main><script>follow('g={}')</script><footer><button hx-post=/record hx-target='next span'>{}</button> <span></span></footer>", { let b = crate::start::BACK.lock().unwrap(); if b.is_empty() { String::new() } else { format!("<p class=bad style='margin:6px 16px;font-size:16px'>{}</p>", esc(&b)) } }, *a.cuts.borrow(), l("会話の記録を開く（XLIFF）", "Open the conversation record (XLIFF)")))) }
 async fn code(State((_, k)): S) -> Html<String> { Html(copy(&k.ticket().await)) }
-async fn connect() -> Html<String> {
+/// 相手と分け合っている題材と用語。変わったときだけ、画面が取り直す
+fn shared(a: &App, k: &Link) -> String {
+    let hide = a.hide.load(SeqCst); let mut b = format!("<p>{}</p><label class=ui><input type=checkbox name=on hx-post=/share hx-trigger=change{}> {}</label>", l("題材の題名と、資料から取った用語や人名を分け合い、全員の聞き取りと訳に使います。同じ語が自分の資料にもあれば、自分の資料の訳を使います。資料の本文は送りません。", "The titles of your topic materials, and terms and names taken from them, are shared and used for everyone's speech recognition and translation. If your own materials have the same term, yours is used. The text of the materials is never sent."), if hide { "" } else { " checked" }, l("自分の資料の題名と用語を、つないだ相手に渡す", "Share titles and terms from my materials with the people I connect to"));
+    let card = |who: &str, g: &crate::names::Gift| { let t: Vec<String> = crate::names::mix(&[&g.topic[0], &g.topic[1]], 6).iter().map(|t| esc(t)).collect(); let w: String = g.words.iter().chain(g.deck.iter().filter(|p| !g.words.contains(p))).map(|p| format!("<span>{}</span>", esc(&[p.0.as_str(), p.1.as_str()].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" = ")))).collect();
+        format!("<h3>{}</h3><p>{}: {}</p>{}", esc(who), l("題材", "Topic"), if t.is_empty() { l("なし", "none").into() } else { t.join(" / ") }, if w.is_empty() { String::new() } else { format!("<div class='chips shared'>{w}</div>") }) };
+    b += &card(&if hide { format!("{}{}", a.name, l("（渡していません）", " (not shared)")) } else { a.name.clone() }, &a.card()); let p = k.peers.lock().unwrap(); for (i, g) in a.given.lock().unwrap().iter() { if let Some(p) = p.iter().find(|p| p.0.to_string() == *i) { b += &card(&p.1.name, g) } }
+    let h = { use std::hash::{Hash, Hasher}; let mut h = std::hash::DefaultHasher::new(); b.hash(&mut h); h.finish() }; format!("<div id=shared hx-get='/shared?h={h:x}' hx-trigger='every 2s' hx-target=this hx-swap=outerHTML>{b}</div>")
+}
+async fn context(State((a, k)): S, Query(v): Query<HashMap<String, String>>) -> Response { let t = shared(&a, &k); if v.get("h").is_some_and(|h| t.contains(&format!("h={h}'"))) { StatusCode::NO_CONTENT.into_response() } else { Html(t).into_response() } }
+/// 相手に渡すかどうかを切り替える。やめたら、相手の側からも消える
+async fn share(State((a, k)): S, Form(f): Form<HashMap<String, String>>) -> Html<String> { let hide = !f.contains_key("on"); a.hide.store(hide, SeqCst); let mut s = crate::start::Set::load(&a.dir); s.hide = hide; let _ = s.save(&a.dir); a.tell(); Html(shared(&a, &k)) }
+/// 言い直しをさかのぼる深さ。選ぶとすぐ効く
+const DEEP: ([usize; 5], [u64; 5]) = ([0, 1, 3, 5, 10], [10, 25, 60, 120, 300]);
+fn depth(a: &App) -> String {
+    let (n, s) = crate::start::Set::load(&a.dir).back.unwrap_or((kisoku::talk::BACK.0, kisoku::talk::BACK.1 / 1000)); let en = l("", "e") == "e"; let opt = |v: String, t: String, on: bool| format!("<option value={v}{}>{t}</option>", if on { " selected" } else { "" });
+    format!("<form hx-post=/depth hx-trigger=change hx-swap=none><p>{}</p><label>{}<select name=n>{}</select></label><label>{}<select name=s>{}</select></label></form>", l("自分が言い直したとき、前の発言のどこまでさかのぼって訂正するかを決めます。両方の範囲に入る発言だけを訂正します。訂正した発言は、つないだ相手の画面でも薄くなります。選ぶとすぐ反映されます。", "When you correct yourself, this decides how far back an earlier line can be corrected. A line must be within both limits. A corrected line is dimmed on everyone's screen. Changes take effect at once."),
+        l("さかのぼる発言の数（自分の発言だけを数えます）", "How many of your own lines to look back"), DEEP.0.iter().map(|x| opt(x.to_string(), match x { 0 => l("訂正しない", "Do not correct").into(), 1 if en => "1 line".into(), x if en => format!("{x} lines"), x => format!("{x}つ前まで") }, *x == n)).collect::<String>(),
+        l("さかのぼる時間", "How far back in time"), DEEP.1.iter().map(|x| opt(x.to_string(), if en { format!("{x} seconds") } else { format!("{x}秒前まで") }, *x == s)).collect::<String>())
+}
+#[derive(Deserialize)] struct Deep { n: usize, s: u64 }
+async fn deep(State((a, _)): S, Form(f): Form<Deep>) -> StatusCode { if !DEEP.0.contains(&f.n) || !DEEP.1.contains(&f.s) { return StatusCode::BAD_REQUEST } let mut s = crate::start::Set::load(&a.dir); s.back = Some((f.n, f.s)); let ok = s.save(&a.dir).is_ok(); a.reach(f.n, f.s); if ok { StatusCode::NO_CONTENT } else { StatusCode::INTERNAL_SERVER_ERROR } }
+async fn connect(State((a, k)): S) -> Html<String> {
     Html(shell("/connect", &(format!("<main><h1>{}</h1><p>{}</p>{}<p>{}</p><form hx-post=/join hx-target='#joined'><input name=ticket placeholder='{}' autocomplete=off><button>{}</button> <span id=joined></span></form><p>{}</p>", l("相手とつなぐ", "Connect to the others"),
         l("1. 下の合言葉を押すとコピーできます。LINEやDiscordなどで相手に送ってください。", "1. Click the invitation code below to copy it, and send it to the others by chat or email."), format!("<div hx-get=/code hx-trigger=load>{}</div>", l("用意しています…", "Getting it ready…")),
         l("2. 相手から合言葉をもらったときは、ここに貼って「参加する」を押します。どちらか片方がすればつながります。", "2. If someone sent you a code, paste it here and press \"Join\". Only one side needs to do this."), l("もらった合言葉", "Code you received"), l("参加する", "Join"),
         l("3人目からは、だれか1人とつなげば全員とつながります。", "A third person only needs to connect to one of you.")) + &format!("<p><small>{}</small></p>", crate::start::relay()) + &format!("<details><summary>{}</summary><p>{}</p><button hx-post=/fresh hx-target=body>{}</button></details>", l("別の集まりで使うとき", "Starting a different group"),
-        l("一度つないだ相手とは、次からは自動でつながります。別の人たちと使うときは、下のボタンで合言葉を新しくしてください。いままでの相手とはつながらなくなります。アプリは10秒ほどで開き直します。", "People you have connected to before reconnect automatically. To use Penelope with a different group, click the button below to get a new invitation code. Earlier contacts will no longer connect. The app reopens in about 10 seconds."), l("合言葉を新しくする", "Get a new invitation code")) + "</main>")))
+        l("一度つないだ相手とは、次からは自動でつながります。別の人たちと使うときは、下のボタンで合言葉を新しくしてください。いままでの相手とはつながらなくなります。アプリは10秒ほどで開き直します。", "People you have connected to before reconnect automatically. To use Penelope with a different group, click the button below to get a new invitation code. Earlier contacts will no longer connect. The app reopens in about 10 seconds."), l("合言葉を新しくする", "Get a new invitation code")) + &format!("<h2>{}</h2>", l("共有しているコンテクスト", "Shared context")) + &shared(&a, &k) + "</main>")))
 }
 /// いまの分まで書き出して、記録のファイルがあるフォルダを開く
 async fn record(State((a, _)): S) -> Html<String> {
@@ -77,7 +98,7 @@ async fn window(State((a, _)): S) -> Html<String> {
 /// 字幕だけの窓を開く
 async fn open() -> StatusCode { #[cfg(app)] crate::win::send(crate::win::Cmd::Over); StatusCode::NO_CONTENT }
 async fn setup(State((a, _)): S) -> Html<String> {
-    let m = tokio::task::spawn_blocking(crate::ear::mics).await.unwrap_or_default(); let more = format!("<details name=one><summary>{}</summary>{}</details><details name=one><summary>{}</summary>{}</details>{}", l("モデルを足す", "Add a model"), crate::model::page(&a.models), l("話し方の記録", "Your way of speaking"), manner(&a), crate::start::tongues("/setup"));
+    let m = tokio::task::spawn_blocking(crate::ear::mics).await.unwrap_or_default(); let more = format!("<details name=one><summary>{}</summary>{}</details><details name=one><summary>{}</summary>{}</details><details name=one><summary>{}</summary>{}</details>{}", l("モデルを足す", "Add a model"), crate::model::page(&a.models), l("言い直しの訂正", "Correcting yourself"), depth(&a), l("話し方の記録", "Your way of speaking"), manner(&a), crate::start::tongues("/setup"));
     Html(shell("/setup", &format!("<main><h1>{}</h1>{}</main>", l("設定", "Settings"), crate::start::form(&crate::start::Set::load(&a.dir), &a.models, "/set", l("保存して開き直す", "Save and restart"), &m, &more))))
 }
 /// 話し方の記録を見せる。一つずつでも、まとめてでも消せる
@@ -160,6 +181,6 @@ pub fn parts() -> Router {
 }
 pub fn router(a: Arc<App>, k: Arc<Link>, shelf: Option<Arc<dokusho::Shelf>>) -> Router {
     let r = Router::new().route("/", get(home)).route("/connect", get(connect)).route("/code", get(code)).route("/window", get(window)).route("/window/open", post(open)).route("/over", get(overlay)).route("/next", get(next)).route("/setup", get(setup)).route("/help", get(help)).route("/books", get(books)).route("/ui", get(|State((a, _)): S, Query(u): Query<crate::start::Ui>| async move { crate::start::switch(&a.dir, &u) }))
-        .route("/peers", get(peers)).route("/mic", get(sound)).route("/look", post(relook)).route("/look/plain", post(plain)).route("/set", post(set)).route("/tongue", post(tongue)).route("/join", post(join)).route("/record", post(record)).route("/fresh", post(fresh)).route("/manner", post(forget))
+        .route("/peers", get(peers)).route("/mic", get(sound)).route("/look", post(relook)).route("/look/plain", post(plain)).route("/set", post(set)).route("/tongue", post(tongue)).route("/join", post(join)).route("/record", post(record)).route("/fresh", post(fresh)).route("/shared", get(context)).route("/share", post(share)).route("/depth", post(deep)).route("/manner", post(forget))
         .merge(models()).with_state((a, k)).merge(parts()); match shelf { Some(s) => r.nest("/hon", dokusho::web::router(s)), None => r }
 }

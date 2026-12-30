@@ -13,7 +13,12 @@ Open System Settings > Privacy & Security > Microphone, turn on Penelope, and op
 Drop books, handouts or other files onto "Materials" on the "Materials & dictionaries" page and they are added right away. Add as many as you like.
 You can add PDF, PowerPoint (.pptx), Word (.docx), Excel (.xlsx), CSV, text, HTML and EPUB. For a web page, paste its address and press "Add".
 Ticked items are the topic of the conversation. Penelope uses them to know what you are talking about, so names and terms are heard and translated correctly. You can also search inside them.
-Names and terms that come up in the conversation also help the people you are connected to. Only those words, the title and the author's name are sent, never the materials themselves.
+The titles of your topic materials, and terms and names taken from them, also help the people you are connected to. They are updated when you change the topic or when a new term comes up. If your own materials have the same term, yours is used.
+"Shared context" on the "Connect" page shows what is shared, and you can turn sharing off. The text of the materials is never sent. Dictionary translations are sent only for words that come up in the conversation.
+
+■ Correct yourself
+If you misspeak, just say it again, for example "No, I mean ...". The earlier line is dimmed and no longer used as context for later translations.
+At first this reaches back up to 3 of your own lines within 25 seconds. You can change this under "Correcting yourself" in "Settings".
 If you add both an original and its translation, choose the original in "Translation of" next to the translated book to see matching passages.
 Subtitles work without any materials.
 You cannot add: files with only images (run text recognition, OCR, first), old .ppt .doc .xls files, pages that need a login, and pages that build their content after opening.

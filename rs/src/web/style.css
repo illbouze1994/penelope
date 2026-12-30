@@ -24,3 +24,4 @@ header{justify-content:space-between}nav a{color:#c9d6f5;text-decoration:none;pa
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:8px 36px}.two h2{margin-top:16px;padding-top:10px}.two .hon-drop{padding:16px}
 main input+button{margin-left:8px}main.two{align-content:start}
 .pair{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}.pair>div{padding-top:4px}.pair .go{margin:14px 0 4px}.pair .hon-drop{padding:12px}.pair input[name=url]{width:calc(100% - 110px)!important}
+.shared{max-height:170px;overflow-y:auto}.shared span{padding:2px 10px;background:#050914;border-radius:6px;font-size:14px;font-weight:400}#shared input[type=checkbox]{width:18px;height:18px;vertical-align:middle;margin-right:8px}

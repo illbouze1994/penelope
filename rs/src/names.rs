@@ -5,6 +5,12 @@ use dokusho::terms::often;
 pub const MOST: usize = 200;
 /// 英語での名前と、日本語での名前。片方しか分からないときは空
 pub type Pair = (String, String);
+/// 相手と分け合うコンテクスト
+#[derive(Default, Clone, PartialEq)]
+pub struct Gift { /** 会話に出た題材の語 */ pub words: Vec<Pair>, /** 題材の書き手の名字 */ pub by: String, /** 題材の題名。日本語と英語 */ pub topic: [Vec<String>; 2], /** 題材の主な用語と人名。まだ会話に出ていないもの */ pub deck: Vec<Pair> }
+/// 何人分かの一覧を、一つずつ順に取ってまとめる。同じものは一度だけ
+pub fn mix<T: PartialEq + Clone>(v: &[&Vec<T>], n: usize) -> Vec<T> { let mut o: Vec<T> = vec![]; for i in 0..v.iter().map(|x| x.len()).max().unwrap_or(0) { for x in v.iter().filter_map(|x| x.get(i)) { if o.len() < n && !o.contains(x) { o.push(x.clone()) } } } o }
+#[test] fn mixed() { assert_eq!(mix(&[&vec![1, 2, 3], &vec![4, 2], &vec![]], 4), [1, 4, 2, 3]) }
 #[derive(Default, Clone)]
 pub struct Names { last: Vec<String>, full: Vec<(String, String)>, /** 題材の書き手の名字 */ pub by: String, /** 題材の書名 */ pub title: Option<Pair> }
 /// 声では落ちやすい違いか。書き方の近さと音の近さの、よいほう

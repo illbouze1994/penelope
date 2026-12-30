@@ -304,6 +304,19 @@ impl Shelf {
         let by = two.iter().map(|(w, n)| (head.matches(&w.to_lowercase()).count(), *n, w)).filter(|x| x.0 >= 2).max().and_then(|x| x.2.split_once(' ')).map_or(String::new(), |x| x.1.into());
         let mut v: Vec<(String, usize)> = two.into_iter().chain(one).collect(); v.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0))); Ok((v.into_iter().take(400).map(|x| x.0).collect(), by))
     }
+    /// 題材の本や資料から取った、主な用語の組（英語、日本語）と、人名。会話をつないだ相手に、先に渡すためのもの。
+    /// 辞書の訳は、辞書の著作物なので入れない。ふつうの会話によく出る語も入れない
+    pub fn deck(&self, n: usize) -> Result<Vec<(String, String)>> {
+        let on: HashSet<String> = self.sources()?.into_iter().filter(|s| s.role == "book").map(|s| s.id).collect(); let mut seen = HashSet::new(); let mut o: Vec<(String, String)> = vec![];
+        for t in self.terms()? {
+            let (en, ja) = if t.tr_src == "en" { (t.tr, t.term) } else { (t.term, t.tr) };
+            // 索引の「姓, 名」は、声では姓だけで出るので姓にする。ほかの、読点で説明を添えた見出しは、声に出ない形なので使わない
+            let en = match en.split_once(',') { Some((a, _)) if a.starts_with(char::is_uppercase) => a.trim().to_string(), Some(_) => continue, None => en };
+            if o.len() >= n { break } if !on.contains(&t.src) || !t.sub.is_empty() || t.how.is_empty() || t.how.starts_with("事典") || en.is_empty() || ja.chars().count() < 2 || en.chars().count().max(ja.chars().count()) > 60 { continue }
+            if crate::terms::common(&en) || !en.contains(' ') && crate::terms::often(&en) >= 4. || !seen.insert(en.to_lowercase()) { continue } o.push((en, ja))
+        }
+        let (who, _) = self.people()?; o.extend(who.into_iter().filter(|w| !seen.contains(&w.to_lowercase())).take(n / 3).map(|w| (w, String::new()))); let have: HashSet<String> = o.iter().map(|x| x.1.clone()).collect(); o.extend(self.names(n / 3)?.into_iter().filter(|w| !have.contains(w)).map(|w| (String::new(), w))); Ok(o)
+    }
     pub fn terms(&self) -> Result<Vec<Term>> {
         self.with(|c| Ok(c.prepare_cached("select src,term,sub,part,pages,tr,tr_src,weight,how from terms order by weight desc")?.query_map([], |r| {
             let t = |i: usize| -> rusqlite::Result<String> { Ok(r.get::<_, Option<String>>(i)?.unwrap_or_default()) };

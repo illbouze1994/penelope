@@ -3,7 +3,7 @@
 use crate::{k, re::*, fixup, prep::{Kisoku, Prep, common}, rules::{self, key_of}, sound, store::{labels, lang, other}, style::Style};
 use std::{collections::{HashMap, VecDeque}, sync::LazyLock};
 const LS: [&str; 8] = ["ja", "en", "de", "fr", "es", "ru", "zh", "ko"];
-const KEEP: usize = 24; /* 覚えておく発言の数 */ const FADE: f32 = 0.82; /* 一つ古くなるごとの重み */
+const KEEP: usize = 24; /* 話題を見る発言の数 */ const SAID: usize = 60; /* 言い直しを見るために持つ発言の数 */ /** 言い直しをさかのぼる深さ。発言の数と、ミリ秒 */ pub const BACK: (usize, u64) = (3, 25_000); const FADE: f32 = 0.82; /* 一つ古くなるごとの重み */
 struct Sense { fields: Vec<&'static str>, forms: Vec<Vec<&'static str>> }
 /// 一つの形が指すもの。意味の番号か、話題
 #[derive(Clone, Default)] struct Hit { senses: Vec<usize>, fields: Vec<&'static str> }
@@ -61,16 +61,18 @@ pub struct Again { pub of: usize, pub word: Option<(String, String)>, pub sure: 
 struct Said { who: String, l: String, text: String, at: u64, n: u64 }
 /// 一つの発言から拾った目印
 struct Mark { n: u64, w: f32, fields: Vec<(&'static str, f32)>, senses: Vec<usize> }
-#[derive(Default)] pub struct Talk { n: u64, said: VecDeque<Said>, marks: VecDeque<Mark>, fixed: VecDeque<(String, String, String)> }
+#[derive(Default)] pub struct Talk { n: u64, said: VecDeque<Said>, marks: VecDeque<Mark>, fixed: VecDeque<(String, String, String)>, back: Option<(usize, u64)> }
 impl Talk {
     pub fn new() -> Self { Self::default() }
+    /// 言い直しを、同じ人の何発言前まで、何ミリ秒前までさかのぼって見るか。発言の数が 0 なら見ない
+    pub fn reach(&mut self, n: usize, ms: u64) { self.back = Some((n, ms)) }
     /// 言い終わった発言を一つ聞かせる。who は話した人、at はその時刻（ミリ秒）。言い直しなら、どの発言のものかを返す
     pub fn hear(&mut self, ks: &Kisoku, who: &str, text: &str, l: &str, at: u64, style: Option<&mut Style>) -> Option<Again> {
         self.n += 1; let t = fixup::clean_in(text, l); let again = self.find(ks, who, &t, l, at);
         let mut w = 1.; if let Some(a) = &again { w = 1.6; let old = self.said.iter().rev().filter(|s| s.who == who).nth(a.of - 1).map(|s| s.n); for m in self.marks.iter_mut().filter(|m| Some(m.n) == old) { m.w *= 0.3 } if let Some((x, y)) = &a.word { self.fixed.push_back((l.into(), x.clone(), y.clone())); if self.fixed.len() > 12 { self.fixed.pop_front(); } } }
         let (fields, senses) = cues(ks, &t, l); if !fields.is_empty() || !senses.is_empty() { self.marks.push_back(Mark { n: self.n, w, fields, senses }) } while self.marks.len() > KEEP { self.marks.pop_front(); }
         if let Some(s) = style { s.hear(ks, &t, l, again.as_ref()) }
-        self.said.push_back(Said { who: who.into(), l: l.into(), text: t, at, n: self.n }); while self.said.len() > KEEP { self.said.pop_front(); } again
+        self.said.push_back(Said { who: who.into(), l: l.into(), text: t, at, n: self.n }); while self.said.len() > SAID { self.said.pop_front(); } again
     }
     /// 話題と、はっきり言われた意味の強さ。新しい発言ほど重い
     fn now(&self) -> (HashMap<&'static str, f32>, HashMap<usize, f32>) {
@@ -80,7 +82,7 @@ impl Talk {
     /// 今の話題。強い順
     pub fn topics(&self) -> Vec<(&'static str, f32)> { let mut v: Vec<_> = self.now().0.into_iter().collect(); v.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(b.0))); v }
     fn find(&self, ks: &Kisoku, who: &str, t: &str, l: &str, at: u64) -> Option<Again> {
-        let mut v = vec![]; for (i, s) in self.said.iter().rev().filter(|s| s.who == who).take(3).enumerate() { if s.l != l || at.saturating_sub(s.at) > 25_000 { break } 
+        let mut v = vec![]; for (i, s) in self.said.iter().rev().filter(|s| s.who == who).take(self.back.unwrap_or(BACK).0).enumerate() { if s.l != l || at.saturating_sub(s.at) > self.back.unwrap_or(BACK).1 { break } 
             // 題材の語が、言い直したあとの文にだけ、違う所にかかって現れたか
             let has = |t: &str, w: &str| ks.book.find_to(t, l, other(l)).iter().any(|x| !x.table && x.heard.to_lowercase().contains(w)); let book = |x: &str, y: &str| has(t, y) && !has(&s.text, x);
             if let Some(mut a) = resaid(&s.text, t, l, &book) { a.of = i + 1; if i > 0 { a.sure *= 0.9 }

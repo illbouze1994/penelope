@@ -48,9 +48,9 @@ fn main() {
     let up = |d: std::sync::Arc<start::Door>| { let e = d.clone(); d.run.spawn(async move { let l = tokio::net::TcpListener::bind(("127.0.0.1", 8080)).await.unwrap(); println!("http://127.0.0.1:8080/"); axum::serve(l, axum::Router::new().fallback(move |q: axum::extract::Request| { let e = e.clone(); async move { e.ask(q).await } }).layer(axum::middleware::from_fn(web::here))).await }); };
     if let Err(e) = go(up) { eprintln!("{e:#}"); std::process::exit(1) }
 }
-/// いま題材にしている本を、訳すときに見せる一言にする
-fn about(s: &dokusho::Shelf) -> (String, String) {
-    let [j, e] = s.topic().unwrap_or_default(); let (j, e) = (if j.is_empty() { &e } else { &j }, if e.is_empty() { &j } else { &e }); if j.is_empty() { return general() }
+/// いま題材にしている本を、訳すときに見せる一言にする。more は、相手の題材
+fn about(s: &dokusho::Shelf, more: &[Vec<String>; 2]) -> (String, String) {
+    let own = s.topic().unwrap_or_default(); let [j, e] = [0, 1].map(|i| names::mix(&[&own[i], &more[i]], 4)); let (j, e) = (if j.is_empty() { &e } else { &j }, if e.is_empty() { &j } else { &e }); if j.is_empty() { return general() }
     (format!("{}についての会話です。", j.iter().map(|x| format!("『{x}』")).collect::<String>()), format!("A conversation about {}.", e.join(" and ")))
 }
 /// 聞き取りに教える名前。用語表の名前を先に、足りない分は本に出てくる片仮名の語から
@@ -60,15 +60,15 @@ fn titled(s: &dokusho::Shelf) -> Option<names::Pair> {
     let v = s.sources().ok()?; let (a, b) = v.iter().filter(|x| x.role == "book").find_map(|x| v.iter().find(|y| y.role == "book" && Some(&y.id) == x.translation_of.as_ref()).map(|y| (x, y)))?; let (e, j) = match (a.lang.as_str(), b.lang.as_str()) { ("en", "ja") => (a, b), ("ja", "en") => (b, a), _ => return None };
     let e = e.title.trim_start_matches(|c: char| !c.is_ascii_alphabetic()).trim().to_string(); let j = j.title.trim_end_matches(|c: char| c.is_ascii_digit() || " 上中下巻（）()".contains(c)); let j = j.rsplit([' ', '_', '　']).next().unwrap_or(j).to_string(); (e.contains(' ') && !j.is_empty()).then_some((e, j))
 }
-/// more は、相手の会話に出た語。自分の資料にある語は、自分の資料の訳を使う
-fn rules(s: &dokusho::Shelf, on: &std::collections::BTreeSet<String>, more: &[names::Pair]) -> Result<kisoku::prep::Kisoku> {
+/// more は、相手からのコンテクスト。自分の資料にある語は、自分の資料の訳を使う
+fn rules(s: &dokusho::Shelf, on: &std::collections::BTreeSet<String>, more: &names::Gift) -> Result<kisoku::prep::Kisoku> {
     let mut j = s.terms_json()?; let title = titled(s);
     if let Some(v) = j["terms"].as_array_mut() { let have: std::collections::HashSet<String> = v.iter().flat_map(|t| [&t["en"], &t["ja"]]).filter_map(|x| x.as_str()).map(str::to_lowercase).collect();
-        for (e, j) in title.iter().chain(more).filter(|p| !p.0.is_empty() && !p.1.is_empty() && !have.contains(&p.0.to_lowercase()) && !have.contains(&p.1.to_lowercase())) { v.push(serde_json::json!({"en": e, "ja": j, "en_forms": [e], "ja_forms": [j], "weight": 12.0, "confidence": 1.0, "preferred": false})) } }
+        for ((e, j), w) in title.iter().chain(&more.words).map(|p| (p, 12.)).chain(more.deck.iter().map(|p| (p, 6.))).filter(|(p, _)| !p.0.is_empty() && !p.1.is_empty() && !have.contains(&p.0.to_lowercase()) && !have.contains(&p.1.to_lowercase())) { v.push(serde_json::json!({"en": e, "ja": j, "en_forms": [e], "ja_forms": [j], "weight": w, "confidence": 1.0, "preferred": false})) } }
     kisoku::prep::Kisoku::with(&j.to_string(), &on.iter().map(String::as_str).collect::<Vec<_>>())
 }
 /// 英語の聞き違いを直すための名前
-fn called(s: &dokusho::Shelf, more: &(Vec<names::Pair>, String)) -> names::Names { let (v, by) = s.people().unwrap_or_default(); let mut n = names::Names::new(v.into_iter().chain(more.0.iter().map(|p| p.0.clone())), if by.is_empty() { more.1.clone() } else { by }); n.title = titled(s); n }
+fn called(s: &dokusho::Shelf, more: &names::Gift) -> names::Names { let (v, by) = s.people().unwrap_or_default(); let mut n = names::Names::new(v.into_iter().chain(more.words.iter().chain(&more.deck).map(|p| p.0.clone())), if by.is_empty() { more.by.clone() } else { by }); n.title = titled(s); n }
 fn words(k: &kisoku::prep::Kisoku, s: Option<&dokusho::Shelf>, n: usize) -> Vec<String> { let mut v = k.book.names(n); for w in s.and_then(|s| s.names(n).ok()).into_iter().flatten() { let w = format!("{w}={w}"); if v.len() < n && !v.contains(&w) { v.push(w) } } v }
 /// 題材が決まっていないときの一言。場面を決めつけると、その場面の言葉に訳が寄るので、話し言葉だとだけ伝える
 fn general() -> (String, String) { ("声に出した会話です。".into(), "A spoken conversation.".into()) }
@@ -98,7 +98,7 @@ fn go(up: impl FnOnce(std::sync::Arc<start::Door>)) -> Result<()> {
     // 会の本。あれば用語表もそこから取り、本が足されたら読み直す。意味の検索は、聞き取りと同じ計算部品を使う
     let ort = if cfg!(target_os = "macos") { exe.join("../Frameworks/libonnxruntime.dylib") } else { exe.join(if cfg!(windows) { "onnxruntime.dll" } else { "libonnxruntime.so" }) }; if std::env::var_os("ORT_DYLIB_PATH").is_none() && ort.exists() { unsafe { std::env::set_var("ORT_DYLIB_PATH", &ort) } }
     let shelf = match o.get("club") { Some(c) => { let m = o.get("model").map(PathBuf::from); Some(dokusho::Shelf::open(c, path("jisho", PathBuf::from(c).join("jisho")), m.as_deref(), 2, false)?) } None => None };
-    let kisoku = match &shelf { Some(s) => rules(s, &lang::extra([lang.as_str(), &read]), &[])?, None => kisoku::prep::Kisoku::load(&book)? }; let t = shelf.as_ref().map_or_else(general, |s| about(s)); let topic = (get("topic-ja", &t.0), get("topic-en", &t.1)); let names: usize = get("names", "120").parse()?;
+    let kisoku = match &shelf { Some(s) => rules(s, &lang::extra([lang.as_str(), &read]), &Default::default())?, None => kisoku::prep::Kisoku::load(&book)? }; let t = shelf.as_ref().map_or_else(general, |s| about(s, &Default::default())); let topic = (get("topic-ja", &t.0), get("topic-en", &t.1)); let names: usize = get("names", "120").parse()?;
     // コアの少ないPCでは、聞き取りと翻訳を同時に走らせると奪い合いで遅くなるので、順番に使う
     let one = std::sync::Arc::new(std::sync::Mutex::new(())); let two = if cores < 10 { one.clone() } else { Default::default() }; let em = model::pick(&models, &get("ear", ""), &lang); let tm = model::pick(&models, &get("mt", ""), "");
     // 足したモデルを読み込む間は、印を置く。落ちて印が残っていたら、次はおすすめに戻して開く
@@ -117,9 +117,9 @@ fn go(up: impl FnOnce(std::sync::Arc<start::Door>)) -> Result<()> {
     if let Some(f) = file { let a = app.clone(); std::thread::spawn(move || { for p in f.split(';') { match ear::file(std::path::Path::new(p)).map(|mut x| { x.truncate(limit * 16000); x }) { Ok(x) => { println!("聞いています: {p}（{}秒）", x.len() / 16000); a.play(&x) } Err(e) => eprintln!("{p}: {e:#}") } } println!("聞き取りが終わりました。/check で確かめられます。") }); }
     app.log.lock().unwrap().every = get("cut", "1800").parse()?; #[cfg(app)] { let a = app.clone(); win::end(move || a.save()) }
     { let a = app.clone(); std::thread::spawn(move || { let mut n = 0u32; loop { std::thread::sleep(std::time::Duration::from_millis(200)); a.tick(); n += 1; if n % 5 == 0 && (n % 50 == 0 || a.old()) { a.save() } } }); }
-    if let Some(s) = shelf.clone() { let a = app.clone(); std::thread::spawn(move || { let Ok(c) = dokusho::db::open(&s.dir) else { return }; let (mut r, mut on, mut had, mut last) = (dokusho::db::rev(&c), a.tongues(), Default::default(), Instant::now()); a.call(called(&s, &had)); loop { std::thread::sleep(std::time::Duration::from_secs(1)); let n = dokusho::db::rev(&c); let mut t = on.clone(); t.extend(a.tongues()); 
-            // 相手の会話に出た語は、少しためてからまとめて入れる
-            let g = a.gifts(); if n != r || t != on || g != had && last.elapsed().as_secs() >= 10 { match rules(&s, &t, &g.0) { Ok(k) => { a.call(called(&s, &g)); let mut w: Vec<String> = g.0.iter().map(|p| p.1.as_str()).filter(|w| kisoku::re::has("^[ァ-ヶー・]{4,}$", w)).map(|w| format!("{w}={w}")).collect(); for x in words(&k, Some(&s), names) { if !w.contains(&x) { w.push(x) } } w.truncate(names.max(1)); if n != r || t != on || a.lang == "ja" || !g.0.is_empty() { a.learn(k, about(&s), w) } r = n; on = t; had = g; last = Instant::now() } Err(e) => eprintln!("用語表を読み直せません: {e:#}") } } } }); }
+    if let Some(s) = shelf.clone() { let a = app.clone(); std::thread::spawn(move || { let Ok(c) = dokusho::db::open(&s.dir) else { return }; let (mut r, mut on, mut had, mut last) = (dokusho::db::rev(&c), a.tongues(), names::Gift::default(), Instant::now()); a.call(called(&s, &had)); let hold = || a.hold(s.topic().unwrap_or_default(), s.deck(90).unwrap_or_default()); hold(); loop { std::thread::sleep(std::time::Duration::from_secs(1)); let n = dokusho::db::rev(&c); let mut t = on.clone(); t.extend(a.tongues()); 
+            // 相手から届いた題材や、会話に出た語は、少しためてからまとめて入れる
+            let g = a.gifts(); if n != r || t != on || g != had && last.elapsed().as_secs() >= 10 { if n != r { hold() } match rules(&s, &t, &g) { Ok(k) => { a.call(called(&s, &g)); let kana = |v: &[names::Pair]| v.iter().map(|p| p.1.as_str()).filter(|w| kisoku::re::has("^[ァ-ヶー・]{4,}$", w)).map(|w| format!("{w}={w}")).collect::<Vec<_>>(); let mut w = kana(&g.words); for x in names::mix(&[&words(&k, Some(&s), names), &kana(&g.deck)], names) { if !w.contains(&x) { w.push(x) } } w.truncate(names.max(1)); a.learn(k, about(&s, &g.topic), w); r = n; on = t; had = g; last = Instant::now() } Err(e) => eprintln!("用語表を読み直せません: {e:#}") } } } }); }
     let port = get("port", "8080"); let lp: u16 = get("link-port", "0").parse()?; let join = o.get("join").cloned();
     tokio::runtime::Runtime::new()?.block_on(async move {
         let link = link::Link::open(app.clone(), lp).await?; if let Some(j) = join { for t in j.split(',') { link.join(t)? } }

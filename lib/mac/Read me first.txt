@@ -38,7 +38,7 @@ Please do not send "data" or "kai". They hold your conversations and the materia
 
 ■ Good to know
 - Your voice and subtitles are never sent anywhere for translation. Translation happens on this Mac.
-- Subtitle text, and names and terms from your materials that come up in the conversation, are sent, encrypted, only to the people you connect to. The materials themselves are not sent.
+- Subtitle text, the titles of your topic materials, and terms and names taken from them are sent, encrypted, only to the people you connect to. You can turn off sharing titles and terms on the "Connect" page. The text of the materials is not sent.
 - If you pass the app on, include the Licenses folder.
 - Your name and voice are not sent when the parts are downloaded.
 - A web page is fetched only when you add its address to "Materials".

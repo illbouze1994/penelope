@@ -1,5 +1,5 @@
 //! 1人分のアプリの中身。声を区切り、聞き取り、訳し、字幕の状態を持つ。
-use crate::names::{MOST, Names, Pair};
+use crate::names::{Gift, MOST, Names, Pair, mix};
 use crate::{lang, ear::{self, Ear, Onnx}, mt::{self, Mt}};
 use anyhow::Result;
 use kisoku::{fixup, prep::{Kisoku, Prep}, style::Style, talk::Talk};
@@ -24,7 +24,7 @@ pub fn now() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_m
 pub struct App {
     pub name: String, pub lang: String, pub read: String, /** つながっている相手が読む言葉 */ pub reads: Mutex<BTreeMap<String, String>>, todo: Mutex<Sender<Ev>>, pub dir: PathBuf, pub models: PathBuf, pub test: bool, pub keep: bool, pub seen: Mutex<BTreeMap<(u64, String), Ev>>, pub mine: Mutex<BTreeMap<u64, Ev>>, pub changed: watch::Sender<u64>, pub cuts: watch::Sender<u64>, pub log: Mutex<crate::log::Log>, pub sent: Mutex<BTreeMap<String, u64>>, last: AtomicU64, got: AtomicU64,
     pub kisoku: RwLock<Kisoku>, ear: Mutex<Ear>, ear2: Option<Mutex<Onnx>>, mt: Mt, pub topic: RwLock<(String, String)>, heard: Mutex<Heard>, /** 話し方の記録。このPCの外へは出さない */ pub style: Mutex<Style>, base: Mutex<Vec<String>>, pub feed: Mutex<Sender<Vec<f32>>>, pub busy: AtomicU64, n: AtomicU64, end: f32, pause: f32, gate: Arc<Mutex<()>>, line: Mutex<Option<Chain>>, waiting: AtomicU64, early: f32, people: Arc<Mutex<Vec<String>>>, pub look: RwLock<crate::look::Look>, pub mic: Mutex<Result<String, String>>, /** 声、何かの音、音の流れが、最後に届いた時刻 */ pub voice: AtomicU64, pub sound: AtomicU64, pub flow: AtomicU64, /** 画面に出すまでの間の、いちばん大きい音 */ pub peak: Mutex<f32>,
-    /** 資料から取った名前 */ names: RwLock<Names>, /** 会話に出た題材の語。相手にも渡す */ pub said: Mutex<Vec<Pair>>, /** 相手から届いた語と、題材の書き手の名字 */ pub given: Mutex<BTreeMap<String, (Vec<Pair>, String)>>, /** 続けて聞こえた、設定と違う言葉とその回数 */ pub other: Mutex<(String, u32)>,
+    /** 資料から取った名前 */ names: RwLock<Names>, /** 会話に出た題材の語。相手にも渡す */ pub said: Mutex<Vec<Pair>>, /** 相手から届いたコンテクスト */ pub given: Mutex<BTreeMap<String, Gift>>, /** 自分の題材の題名と主な用語 */ mine_too: Mutex<Gift>, /** 題材の題名や用語を相手に渡さない */ pub hide: AtomicBool, /** 相手に渡すコンテクストが変わった回数 */ pub turn: AtomicU64, /** 相手の言い直しで、聞き取りに教える語が増えた */ fresh: AtomicBool, /** 続けて聞こえた、設定と違う言葉とその回数 */ pub other: Mutex<(String, u32)>,
 }
 /// 声のかたまり、話し終わった時刻、まだ話している途中か
 type Part = (Vec<f32>, Instant, bool);
@@ -45,24 +45,30 @@ const MAX: f32 = 6.;
 impl App {
     #[allow(clippy::too_many_arguments)]
     pub fn new(name: String, lang: String, read: String, dir: PathBuf, models: PathBuf, test: bool, keep: bool, kisoku: Kisoku, ear: Ear, ear2: Option<Onnx>, mt: Mt, topic: (String, String), pause: f32, end: f32, early: f32, gate: Arc<Mutex<()>>) -> Result<(Arc<Self>, Receiver<Vec<f32>>)> {
-        let topic = RwLock::new(topic); let style = Mutex::new(manner(&dir));
+        let set = crate::start::Set::load(&dir); let mut heard = Heard::default(); if let Some((n, s)) = set.back { heard.talk.reach(n, s * 1000) } let topic = RwLock::new(topic); let style = Mutex::new(manner(&dir));
         let (tx, rx) = channel(); let (todo, jobs) = channel(); std::fs::create_dir_all(&dir)?; let people = if let Ear::Ja(h) = &ear { h.people.clone() } else { Default::default() }; let mut look = crate::look::Look::load(&dir); look.meet(&name);
-        let log = Mutex::new(crate::log::Log::new(&dir)); let a = Arc::new(Self { read, reads: Default::default(), todo: Mutex::new(todo), log, sent: Default::default(), cuts: watch::channel(0).0, name, lang, dir, models, test, keep, seen: Default::default(), mine: Default::default(), changed: watch::channel(0).0, last: AtomicU64::new(0), got: AtomicU64::new(0), kisoku: RwLock::new(kisoku), ear: Mutex::new(ear), ear2: ear2.map(Mutex::new), mt, topic, heard: Default::default(), style, base: Default::default(), feed: Mutex::new(tx), busy: AtomicU64::new(0), n: AtomicU64::new(0), pause, end, gate, line: Mutex::new(None), waiting: AtomicU64::new(0), early, people, look: RwLock::new(look), mic: Mutex::new(Ok(if test { "試験用の音".into() } else { String::new() })), voice: AtomicU64::new(0), sound: AtomicU64::new(0), flow: AtomicU64::new(0), peak: Default::default(), names: Default::default(), said: Default::default(), given: Default::default(), other: Default::default() }); let b = a.clone(); std::thread::spawn(move || b.render(jobs)); Ok((a, rx))
+        let log = Mutex::new(crate::log::Log::new(&dir)); let a = Arc::new(Self { read, reads: Default::default(), todo: Mutex::new(todo), log, sent: Default::default(), cuts: watch::channel(0).0, name, lang, dir, models, test, keep, seen: Default::default(), mine: Default::default(), changed: watch::channel(0).0, last: AtomicU64::new(0), got: AtomicU64::new(0), kisoku: RwLock::new(kisoku), ear: Mutex::new(ear), ear2: ear2.map(Mutex::new), mt, topic, heard: Mutex::new(heard), style, base: Default::default(), feed: Mutex::new(tx), busy: AtomicU64::new(0), n: AtomicU64::new(0), pause, end, gate, line: Mutex::new(None), waiting: AtomicU64::new(0), early, people, look: RwLock::new(look), mic: Mutex::new(Ok(if test { "試験用の音".into() } else { String::new() })), voice: AtomicU64::new(0), sound: AtomicU64::new(0), flow: AtomicU64::new(0), peak: Default::default(), names: Default::default(), said: Default::default(), given: Default::default(), mine_too: Default::default(), hide: AtomicBool::new(set.hide), turn: AtomicU64::new(0), fresh: AtomicBool::new(false), other: Default::default() }); let b = a.clone(); std::thread::spawn(move || b.render(jobs)); Ok((a, rx))
     }
     /// 調べるための記録。ふだんは失敗だけを残し、話した内容は残さない
     pub fn put(&self, file: &str, v: &impl Serialize) { if !self.test && !self.keep && file != "errors.jsonl" { return } if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(self.dir.join(file)) { let _ = writeln!(f, "{}", serde_json::to_string(v).unwrap_or_default()); } }
     /// 参加者の名前を、聞き取りにも教える
     pub fn meet(&self, n: &str) { let y = fixup::kana(n); let w = format!("{y}さん={y}サン"); let mut p = self.people.lock().unwrap(); if kisoku::re::has("^[ァ-ヶー]{2,}$", &y) && !p.contains(&w) { p.push(w) } }
     /// 話していない間に、用意のできた聞き取りの予備へ替える
-    pub fn tick(&self) { if let Ok(mut e) = self.ear.try_lock() { e.tick() } }
+    pub fn tick(&self) { if let Ok(mut e) = self.ear.try_lock() { e.tick() } if self.fresh.swap(false, SeqCst) { self.teach() } }
     /// 本棚の中身を、訳と聞き取りに使う
     pub fn learn(&self, k: Kisoku, topic: (String, String), n: Vec<String>) { *self.kisoku.write().unwrap() = k; *self.topic.write().unwrap() = topic; self.base(n) }
     /// 名前の一覧を入れ替える
     pub fn call(&self, n: Names) { *self.names.write().unwrap() = n }
-    /// 題材の書き手の名字
-    pub fn by(&self) -> String { self.names.read().unwrap().by.clone() }
-    /// 相手から届いた語の全部
-    pub fn gifts(&self) -> (Vec<Pair>, String) { let g = self.given.lock().unwrap(); let mut v: Vec<Pair> = vec![]; for p in g.values().flat_map(|x| &x.0) { if v.len() < MOST && !v.contains(p) { v.push(p.clone()) } } (v, g.values().map(|x| x.1.clone()).find(|x| !x.is_empty()).unwrap_or_default()) }
+    /// 相手から届いたコンテクストを、全員分まとめたもの。会話に出た語は deck に重ねない
+    pub fn gifts(&self) -> Gift { let g = self.given.lock().unwrap(); let all = |f: fn(&Gift) -> &Vec<Pair>| mix(&g.values().map(f).collect::<Vec<_>>(), MOST); let words = all(|x| &x.words); let mut deck = all(|x| &x.deck); deck.retain(|p| !words.contains(p)); Gift { by: g.values().map(|x| x.by.clone()).find(|x| !x.is_empty()).unwrap_or_default(), topic: [0, 1].map(|i| mix(&g.values().map(|x| &x.topic[i]).collect::<Vec<_>>(), 4)), words, deck } }
+    /// 自分の題材の題名と主な用語を入れ替え、変わっていれば相手に知らせる
+    pub fn hold(&self, topic: [Vec<String>; 2], deck: Vec<Pair>) { { let mut m = self.mine_too.lock().unwrap(); if m.topic == topic && m.deck == deck { return } if m.topic.iter().flatten().any(|t| !topic.iter().flatten().any(|x| x == t)) { self.said.lock().unwrap().clear() } /* 題材を外したら、その題材の語はもう渡さない */ m.topic = topic; m.deck = deck } self.tell() }
+    /// 相手に渡すコンテクストが変わったことを知らせる
+    pub fn tell(&self) { self.turn.fetch_add(1, SeqCst); self.changed.send_modify(|v| *v += 1) }
+    /// 相手に渡すコンテクスト。渡さない設定なら空
+    pub fn card(&self) -> Gift { if self.hide.load(SeqCst) { return Gift::default() } let mut g = self.mine_too.lock().unwrap().clone(); g.words = self.said.lock().unwrap().clone(); if !g.words.is_empty() || !g.deck.is_empty() { g.by = self.names.read().unwrap().by.clone() } g }
+    /// 言い直しをさかのぼる深さを変える
+    pub fn reach(&self, n: usize, s: u64) { self.heard().talk.reach(n, s * 1000) }
     /// 英語の文の、題材の名前の聞き違いを直す
     fn right(&self, t: &str, lang: &str) -> String { if lang == "en" { self.names.read().unwrap().fix(t) } else { t.into() } }
     /// 言い終わった発言に出た題材の語を覚える。相手からもらった語と、ふつうの語は入れない
@@ -70,7 +76,7 @@ impl App {
         if !["ja", "en"].contains(&e.lang.as_str()) { return } let t = self.right(&e.text, &e.lang); let en = e.lang == "en"; let mut v: Vec<Pair> = vec![];
         { let k = self.kisoku.read().unwrap(); for x in k.book.find(&t, &e.lang) { if x.weight > 4. && !x.table && !x.common && x.targets.len() == 1 && x.heard.chars().count() > 2 && !(en && !x.heard.contains(' ') && dokusho::terms::often(&x.heard) >= 4.) { let (a, b) = (x.heard.clone(), x.targets[0].clone()); v.push(if en { (a, b) } else { (b, a) }) } } }
         if en { for n in self.names.read().unwrap().seen(&t) { if !v.iter().any(|p| p.0 == n) { v.push((n, String::new())) } } } else { for w in self.base.lock().unwrap().iter().filter_map(|w| w.split_once('=')).map(|w| w.0).filter(|w| w.chars().count() > 3 && t.contains(w)) { if !v.iter().any(|p| p.1.contains(w)) { v.push((String::new(), w.into())) } } }
-        let got = self.gifts().0; let mut s = self.said.lock().unwrap(); let n = s.len(); if let Some(t) = self.names.read().unwrap().title.clone() && !v.is_empty() { v.push(t) } for p in v { if s.len() < MOST && !s.contains(&p) && !got.contains(&p) { s.push(p) } } if s.len() > n { drop(s); self.changed.send_modify(|v| *v += 1) }
+        let got = self.gifts(); let mut s = self.said.lock().unwrap(); let n = s.len(); if let Some(t) = self.names.read().unwrap().title.clone() && !v.is_empty() { v.push(t) } for p in v { if s.len() < MOST && !s.contains(&p) && !got.words.contains(&p) && !got.deck.contains(&p) { s.push(p) } } if s.len() > n { drop(s); self.tell() }
     }
     /// 題材の語を覚え、聞き取りに渡し直す
     pub fn base(&self, n: Vec<String>) { *self.base.lock().unwrap() = n; self.teach() }
@@ -82,7 +88,7 @@ impl App {
     /// 言い終わった発言を、一度だけ覚えに聞かせる。自分の言い直しなら、前の発言の印を返す
     fn heed(&self, e: &Ev, own: bool) -> Option<String> {
         if !matches!(e.state.as_str(), "done" | "maybe") || e.text.is_empty() { return None } let l = lang::rule(&e.lang); let k = self.kisoku.read().unwrap(); let mut h = self.heard(); if h.ids.contains(&e.id) { return None }
-        h.ids.push_back(e.id.clone()); if h.ids.len() > 300 { h.ids.pop_front(); } if !own { h.talk.hear(&k, &e.who, &e.text, l, e.at / 1000, None); drop(h); drop(k); self.note_words(e); return None }
+        h.ids.push_back(e.id.clone()); if h.ids.len() > 300 { h.ids.pop_front(); } if !own { if h.talk.hear(&k, &e.who, &e.text, l, e.at / 1000, None).is_some_and(|r| r.word.is_some()) && e.lang == self.lang { self.fresh.store(true, SeqCst) } drop(h); drop(k); self.note_words(e); return None }
         let mut s = self.style.lock().unwrap(); k.prep_talk(&e.text, l, lang::rule(&e.to), &[], &h.talk, Some(&mut s)); let r = h.talk.hear(&k, &e.who, &e.text, l, e.at / 1000, Some(&mut s)); drop(s);
         let old = r.as_ref().and_then(|r| h.own.iter().rev().nth(r.of - 1).cloned()); h.own.push_back(e.id.clone()); if h.own.len() > 30 { h.own.pop_front(); } drop(h); drop(k); self.note_words(e);
         if self.test && let Some(r) = &r { self.put("again.jsonl", &serde_json::json!({"id": e.id, "text": e.text, "of": r.of, "word": r.word, "sure": r.sure, "cue": r.cue, "old": old})) } if self.lang == "ja" && r.is_some_and(|r| r.word.is_some()) { self.teach() } old
