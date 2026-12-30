@@ -22,10 +22,11 @@ fn row(a: &App, e: &Ev) -> Row {
     // 自分の発言は、どう聞き取られ、どう訳されたかを並べる。違っていたら、そのまま言い直せる
     let me = e.who == a.name; let see = if me { &a.lang } else { &a.read }; let out = if me { format!("<span class='o out' dir=auto>{}</span>", if e.out.is_empty() { "…".into() } else { esc(&e.out) }) } else { String::new() };
     let out = if !me && e.lang == *see && e.to == a.lang && a.lang != a.read && !e.out.is_empty() { format!("<span class='o out' dir=auto>{}</span>", esc(&e.out)) } else { out };
-    let raw = if e.lang != *see || (!e.plain.is_empty() && e.plain != e.text) { format!("<i class=src dir=auto>{}</i>", esc(&e.text)) } else { String::new() }; let again = e.again.is_some();
-    put(format!("u{}", hash(&e.id)), format!(" class='u {}{}'>{}{}</b><span class={} dir=auto>{}</span>{out}{}{raw}", if me { "me" } else { "" }, if again { " old" } else { "" }, a.look.read().unwrap().name(&e.who), if again { l("（言い直す前）", " (said again below)") } else { "" }, if me || e.lang == *see { "src" } else { "out" }, esc(&e.line(see)), maybe(e, see)))
+    let raw = if e.lang != *see || (!e.plain.is_empty() && e.plain != e.text) { format!("<i class=src dir=auto>{}</i>", if e.lang != *see { spoken(a, e, &e.text) } else { esc(&e.text) }) } else { String::new() }; let again = e.again.is_some(); let late = if me && e.lang != e.to && e.maybe.as_ref().is_some_and(|m| m.0 == e.own()) { maybe(e, &e.to) } else { String::new() }; // 自分の発言にも、相手に出た候補を見せる
+    put(format!("u{}", hash(&e.id)), format!(" class='u {}{}'>{}{}</b><span class={} dir=auto>{}</span>{out}{}{raw}{late}", if me { "me" } else { "" }, if again { " old" } else { "" }, a.look.read().unwrap().name(&e.who), if again { l("（言い直す前）", " (said again below)") } else { "" }, if me || e.lang == *see { "src" } else { "out" }, if e.lang == *see { spoken(a, e, &e.line(see)) } else { esc(&e.line(see)) }, maybe(e, see)))
 }
-fn maybe(e: &Ev, l: &str) -> String { e.maybe(l).map_or(String::new(), |m| format!("<small>{}{}</small>", if l == "ja" { "もしかすると: " } else { "Maybe: " }, esc(m))) }
+/// 別の候補。訳だけの候補なら、話した言葉の側には、元の文と同じなので出さない
+fn maybe(e: &Ev, l: &str) -> String { e.maybe(l).filter(|m| *m != e.own()).map_or(String::new(), |m| format!("<small>{}{}</small>", if l == "ja" { "もしかすると: " } else { "Maybe: " }, esc(m))) }
 /// 字幕だけの窓の中身。見た目も一緒に渡すので、選び直すとすぐ変わる
 fn over(a: &App, sample: bool) -> Row {
     let v = a.look.read().unwrap().clone(); let t = crate::app::now(); let l = if sample { v.cast().into_iter().filter(|n| v.all || *n == a.name).map(|who| Ev { who, lang: "ja".into(), to: "en".into(), text: "考えることは、何の役に立つんでしょうか。".into(), out: "What is thinking good for?".into(), ..Default::default() }).take(v.lines).collect() } else { a.recent(v.lines, |e| (v.all || e.who == a.name) && (v.hold == 0 || t.saturating_sub(e.got) < v.hold * 1_000_000)) };
@@ -64,6 +65,17 @@ fn shared(a: &App, k: &Link) -> String {
 async fn context(State((a, k)): S, Query(v): Query<HashMap<String, String>>) -> Response { let t = shared(&a, &k); if v.get("h").is_some_and(|h| t.contains(&format!("h={h}'"))) { StatusCode::NO_CONTENT.into_response() } else { Html(t).into_response() } }
 /// 相手に渡すかどうかを切り替える。やめたら、相手の側からも消える
 async fn share(State((a, k)): S, Form(f): Form<HashMap<String, String>>) -> Html<String> { let hide = !f.contains_key("on"); a.hide.store(hide, SeqCst); let mut s = crate::start::Set::load(&a.dir); s.hide = hide; let _ = s.save(&a.dir); a.tell(); Html(shared(&a, &k)) }
+/// あとの話で前の発言を訳し直すか。選ぶとすぐ効く
+fn later(a: &App) -> String { format!("<p>{}</p><label class=ui><input type=checkbox name=on hx-post=/later hx-trigger=change hx-swap=none{}> {}</label>", l("あとの話を聞いて初めて意味がわかる発言があります。自分の発言を、そのあとの話も見て訳し直し、訳が変わったときは「もしかすると」と添えて出します。元の訳は残ります。見直すのは6つ前、40秒前までの自分の発言です。だれも話していない間に行うので、いまの字幕は遅れません。", "Some lines only make sense once you hear what comes next. Penelope translates your earlier lines again with what was said later, and when the translation changes, it adds the new one after \"Maybe\". The first translation stays. It looks back up to 6 lines and 40 seconds, only at your own lines. It works while nobody is waiting for a translation, so current subtitles are not delayed."), if a.stay.load(SeqCst) { "" } else { " checked" }, l("あとの話で、前の訳を見直す", "Review earlier translations")) }
+async fn review(State((a, _)): S, Form(f): Form<HashMap<String, String>>) -> StatusCode { let stay = !f.contains_key("on"); a.stay.store(stay, SeqCst); let mut s = crate::start::Set::load(&a.dir); s.stay = stay; if s.save(&a.dir).is_ok() { StatusCode::NO_CONTENT } else { StatusCode::INTERNAL_SERVER_ERROR } }
+/// 聞き違いかもしれない語に印を付けるか。選ぶとすぐ効く
+fn doubts(a: &App) -> String { format!("<p>{}</p><label class=ui><input type=checkbox name=on hx-post=/doubts hx-trigger=change hx-swap=none{}> {}</label>", l("聞き取りに自信がない語に、点線の下線を付けます。自分の発言に付いていて、違っていたら、そのまま言い直してください。いまは、英語をおすすめのモデルで聞き取ったときだけ付きます。印の付いた語が正しいことも、印のない語が間違っていることもあります。", "Words that Penelope is not sure it heard correctly get a dotted underline. If one of your own words is wrong, just say it again. For now this works only for English with the recommended speech model. An underlined word can still be right, and a word with no underline can still be wrong."), if a.trust.load(SeqCst) { "" } else { " checked" }, l("聞き違いかもしれない語に印を付ける", "Mark words that may be misheard")) }
+async fn doubt(State((a, _)): S, Form(f): Form<HashMap<String, String>>) -> StatusCode { let trust = !f.contains_key("on"); a.trust.store(trust, SeqCst); a.changed.send_modify(|v| *v += 1); let mut s = crate::start::Set::load(&a.dir); s.trust = trust; if s.save(&a.dir).is_ok() { StatusCode::NO_CONTENT } else { StatusCode::INTERNAL_SERVER_ERROR } }
+/// 話したままの文。聞き違いかもしれない語に下線を付ける
+fn spoken(a: &App, e: &Ev, t: &str) -> String {
+    if e.unsure.is_empty() || a.trust.load(SeqCst) { return esc(t) } let mut n: HashMap<String, usize> = HashMap::new();
+    t.split(' ').map(|w| { let b = crate::ear::bare(w); let k = n.entry(b.clone()).or_insert(0); let hit = !b.is_empty() && e.unsure.iter().any(|u| u.0 == b && u.1 == *k); *k += 1; if hit { format!("<u title='{}'>{}</u>", l("聞き違いかもしれません", "May be misheard"), esc(w)) } else { esc(w) } }).collect::<Vec<_>>().join(" ")
+}
 /// 言い直しをさかのぼる深さ。選ぶとすぐ効く
 const DEEP: ([usize; 5], [u64; 5]) = ([0, 1, 3, 5, 10], [10, 25, 60, 120, 300]);
 fn depth(a: &App) -> String {
@@ -98,7 +110,7 @@ async fn window(State((a, _)): S) -> Html<String> {
 /// 字幕だけの窓を開く
 async fn open() -> StatusCode { #[cfg(app)] crate::win::send(crate::win::Cmd::Over); StatusCode::NO_CONTENT }
 async fn setup(State((a, _)): S) -> Html<String> {
-    let m = tokio::task::spawn_blocking(crate::ear::mics).await.unwrap_or_default(); let more = format!("<details name=one><summary>{}</summary>{}</details><details name=one><summary>{}</summary>{}</details><details name=one><summary>{}</summary>{}</details>{}", l("モデルを足す", "Add a model"), crate::model::page(&a.models), l("言い直しの訂正", "Correcting yourself"), depth(&a), l("話し方の記録", "Your way of speaking"), manner(&a), crate::start::tongues("/setup"));
+    let m = tokio::task::spawn_blocking(crate::ear::mics).await.unwrap_or_default(); let more = format!("<details name=one><summary>{}</summary>{}</details><details name=one><summary>{}</summary>{}</details><details name=one><summary>{}</summary>{}</details><details name=one><summary>{}</summary>{}</details><details name=one><summary>{}</summary>{}</details>{}", l("モデルを足す", "Add a model"), crate::model::page(&a.models), l("言い直しの訂正", "Correcting yourself"), depth(&a), l("訳の見直し", "Reviewing translations"), later(&a), l("聞き違いの印", "Misheard words"), doubts(&a), l("話し方の記録", "Your way of speaking"), manner(&a), crate::start::tongues("/setup"));
     Html(shell("/setup", &format!("<main><h1>{}</h1>{}</main>", l("設定", "Settings"), crate::start::form(&crate::start::Set::load(&a.dir), &a.models, "/set", l("保存して開き直す", "Save and restart"), &m, &more))))
 }
 /// 話し方の記録を見せる。一つずつでも、まとめてでも消せる
@@ -181,6 +193,6 @@ pub fn parts() -> Router {
 }
 pub fn router(a: Arc<App>, k: Arc<Link>, shelf: Option<Arc<dokusho::Shelf>>) -> Router {
     let r = Router::new().route("/", get(home)).route("/connect", get(connect)).route("/code", get(code)).route("/window", get(window)).route("/window/open", post(open)).route("/over", get(overlay)).route("/next", get(next)).route("/setup", get(setup)).route("/help", get(help)).route("/books", get(books)).route("/ui", get(|State((a, _)): S, Query(u): Query<crate::start::Ui>| async move { crate::start::switch(&a.dir, &u) }))
-        .route("/peers", get(peers)).route("/mic", get(sound)).route("/look", post(relook)).route("/look/plain", post(plain)).route("/set", post(set)).route("/tongue", post(tongue)).route("/join", post(join)).route("/record", post(record)).route("/fresh", post(fresh)).route("/shared", get(context)).route("/share", post(share)).route("/depth", post(deep)).route("/manner", post(forget))
+        .route("/later", post(review)).route("/doubts", post(doubt)).route("/peers", get(peers)).route("/mic", get(sound)).route("/look", post(relook)).route("/look/plain", post(plain)).route("/set", post(set)).route("/tongue", post(tongue)).route("/join", post(join)).route("/record", post(record)).route("/fresh", post(fresh)).route("/shared", get(context)).route("/share", post(share)).route("/depth", post(deep)).route("/manner", post(forget))
         .merge(models()).with_state((a, k)).merge(parts()); match shelf { Some(s) => r.nest("/hon", dokusho::web::router(s)), None => r }
 }

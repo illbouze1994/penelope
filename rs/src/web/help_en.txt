@@ -15,6 +15,14 @@ The titles of your topic materials, and terms and names taken from them, also he
 ■ Correct yourself
 If you misspeak, just say it again, for example "No, I mean ...". The earlier line is dimmed and no longer used as context for later translations.
 At first this reaches back up to 3 of your own lines within 25 seconds. You can change this under "Correcting yourself" in "Settings".
+
+■ Words that may be misheard
+Words that Penelope is not sure it heard correctly get a dotted underline. If one of your own words is wrong, just say it again. For now this works only for English with the recommended speech model.
+In English conversations we measured, about 7 in 10 underlined words were really wrong. The underline catches only about a quarter of the misheard words, so a word without one can still be wrong. You can turn this off under "Misheard words" in "Settings".
+
+■ Reviewing earlier translations
+A short line sometimes makes sense only after you hear what comes next. While nobody is speaking, Penelope translates your own lines again, up to 6 lines and 40 seconds back. Only when the meaning changes, it adds the new translation after "Maybe" below the first one, on everyone's screen and in the record.
+It does not catch everything, and the suggestion can be wrong. You can turn this off under "Reviewing translations" in "Settings".
 If you add both an original and its translation, choose the original in "Translation of" next to the translated book to see matching passages.
 Subtitles work without any materials.
 You cannot add: files with only images (run text recognition, OCR, first), old .ppt .doc .xls files, pages that need a login, and pages that build their content after opening.

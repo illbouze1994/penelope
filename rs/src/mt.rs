@@ -5,7 +5,7 @@ use std::{ffi::{CString, c_char, c_void}, path::{Path, PathBuf}, sync::{Arc, Mut
 const T: &str = "<|plamo:tag|>"; const G: &str = "<|plamo:msg|>"; const K: &str = "<|plamo:key|>"; const V: &str = "<|plamo:val|>"; const CTX: u32 = 1536; const MAX: usize = 320;
 /// 訳の途中経過を受け取る関数。偽を返すと、もう要らない訳としてそこでやめる
 pub type Seen = Box<dyn FnMut(&str) -> bool + Send>;
-enum Job { Warm(String), Ask(String, String, Option<Seen>, mpsc::Sender<Result<String>>) }
+enum Job { Warm(String), Weigh(String, String, mpsc::Sender<Result<Vec<f32>>>), Ask(String, String, Option<Seen>, mpsc::Sender<Result<String>>) }
 /// 会話の形で頼むモデルなら、その印も持つ
 #[derive(Clone)] pub struct Mt(mpsc::Sender<Job>, Option<Arc<[String; 2]>>);
 /// 頼み方。出だしの、題材と前の発言までの分と、残り。間に人の言葉が入っても、印と間違えられないようにする
@@ -31,6 +31,29 @@ impl Mt {
     pub fn warm(&self, lang: &str, to: &str, prev: &[String], topic: &(String, String)) { let [p, _] = self.two("", &[], lang, to, prev, topic); let _ = self.0.send(Job::Warm(p)); }
     /// guess は前に出した訳。続きが同じになりそうな所をまとめて確かめるので速くなる。結果は変わらない
     pub fn ask(&self, p: String, guess: &str, seen: Option<Seen>) -> Result<String> { let (a, b) = mpsc::channel(); self.0.send(Job::Ask(p, guess.into(), seen, a)).map_err(|_| anyhow!("翻訳が止まっています"))?; b.recv()? }
+}
+/// 前提が増える前と後の、2つの頼み方。was は前に出した訳
+pub struct Again<'a> { pub old: String, pub new: String, pub was: &'a str }
+impl Mt {
+    /// この頼み方で、この訳が出てくる見込み。1語ごとの対数
+    fn weigh(&self, p: &str, out: &str) -> Result<Vec<f32>> { let (a, b) = mpsc::channel(); self.0.send(Job::Weigh(p.into(), out.into(), a)).map_err(|_| anyhow!("翻訳が止まっています"))?; b.recv()? }
+    /// 前提が増えたあとの頼み方で訳し直す。訳が変わったら、新しい訳と、見込みを4つ返す。前提ありでの新しい訳と前の訳、前提なしでの新しい訳と前の訳。ok が偽になったら、すぐやめる
+    pub fn again(&self, x: &Again, ok: impl Fn() -> bool + Clone + Send + 'static) -> Result<Option<(String, [Vec<f32>; 4])>> {
+        let k = ok.clone(); let y = self.ask(x.new.clone(), x.was, Some(Box::new(move |_| k())))?; if !ok() || y.is_empty() || y == x.was { return Ok(None) }
+        let mut v: [Vec<f32>; 4] = Default::default(); for (i, (p, o)) in [(&x.new, y.as_str()), (&x.new, x.was), (&x.old, &y), (&x.old, x.was)].into_iter().enumerate() { if !ok() { return Ok(None) } v[i] = self.weigh(p, o)? } Ok(Some((y, v)))
+    }
+}
+/// 訳の意味が前提で変わったなら、その強さを返す。言い回しが変わっただけなら None。
+/// 意味が変わると、前の訳の1つの語が急に出にくくなり、新しい訳の1つの語が急に出やすくなる。言い回しの違いは、文の全体に薄く広がる
+pub fn turned(v: &[Vec<f32>; 4]) -> Option<f32> {
+    let gain = v[0].iter().sum::<f32>() - v[1].iter().sum::<f32>(); let most = |a: &[f32], b: &[f32]| a.iter().zip(b).map(|(a, b)| a - b).fold(f32::MIN, f32::max);
+    (gain >= 3. && gain / v[1].len().max(1) as f32 >= 0.5 && most(&v[3], &v[1]) + most(&v[0], &v[2]) >= 10.).then_some(gain)
+}
+#[test] fn sense_or_wording() {
+    // 前の訳の1語が落ち、新しい訳の1語が上がった
+    assert!(turned(&[vec![-0.2, -1., -0.1], vec![-0.2, -9., -0.1], vec![-0.2, -7., -0.1], vec![-0.2, -0.5, -0.1]]).is_some());
+    // 全体に少しずつ違う
+    assert!(turned(&[vec![-0.5; 8], vec![-1.2; 8], vec![-1.; 8], vec![-0.4; 8]]).is_none());
 }
 /// llama.cpp を直に使う。モデルと文脈はこのスレッドだけが持つ
 struct Lm { m: *mut L::llama_model, c: *mut L::llama_context, v: *const L::llama_vocab, b: L::llama_batch }
@@ -68,8 +91,17 @@ impl Lm {
     /// t を from 番目から読ませる。最後の last 個それぞれについて、次に来る語を返す
     fn feed(&mut self, t: &[i32], from: usize, last: usize) -> Result<Vec<i32>> { unsafe {
         for (i, x) in t.iter().enumerate() { *self.b.token.add(i) = *x; *self.b.pos.add(i) = (from + i) as i32; *self.b.n_seq_id.add(i) = 1; **self.b.seq_id.add(i) = 0; *self.b.logits.add(i) = (i + last >= t.len()) as i8 } self.b.n_tokens = t.len() as i32;
-        let r = L::llama_decode(self.c, self.b); if r != 0 { bail!("翻訳の計算に失敗しました ({r})") } let n = L::llama_vocab_n_tokens(self.v) as usize;
-        Ok((t.len() - last..t.len()).map(|i| { let l = std::slice::from_raw_parts(L::llama_get_logits_ith(self.c, i as i32), n); (0..n).max_by(|a, b| l[*a].total_cmp(&l[*b]).then(b.cmp(a))).unwrap() as i32 }).collect()) } }
+        let r = L::llama_decode(self.c, self.b); if r != 0 { bail!("翻訳の計算に失敗しました ({r})") }
+        Ok((t.len() - last..t.len()).map(|i| { let l = self.odds(i); (0..l.len()).max_by(|a, b| l[*a].total_cmp(&l[*b]).then(b.cmp(a))).unwrap() as i32 }).collect()) } }
+    /// いま読ませた i 番目の次に来る語の、それぞれの出やすさ
+    fn odds(&self, i: usize) -> &[f32] { unsafe { std::slice::from_raw_parts(L::llama_get_logits_ith(self.c, i as i32), L::llama_vocab_n_tokens(self.v) as usize) } }
+    /// p に続いて o が出る見込み
+    fn weigh(&mut self, held: &mut Vec<i32>, p: &str, o: &str, end: i32) -> Result<Vec<f32>> {
+        let mut t = self.toks(p, true); let at = t.len(); t.extend(self.toks(o, false)); if at == 0 || t.len() + 1 >= CTX as usize { bail!("発言が長すぎます") }
+        let same = self.keep(held.iter().zip(&t).take_while(|(a, b)| a == b).count().min(at - 1)); let n = t.len() - at + 1; self.feed(&t[same..], same, n)?; let mut s = vec![];
+        for k in 0..n { let l = self.odds(t.len() - same - n + k); let w = *t.get(at + k).unwrap_or(&end) as usize; let top = l.iter().fold(f32::MIN, |a, b| a.max(*b)); s.push(l[w] - top - l.iter().map(|x| (x - top).exp()).sum::<f32>().ln()) }
+        *held = t; Ok(s)
+    }
 }
 /// ここまでに書かれた訳。考えた跡を書くモデルなら、そこは出さない。まだ見せるものが無ければ None
 fn said(o: &[u8]) -> Option<&str> { let s = std::str::from_utf8(o).ok()?.trim(); match s.rsplit_once("</think>") { Some((_, t)) => Some(t.trim()), None if s.starts_with("<think") || (!s.is_empty() && "<think".starts_with(s)) => None, None => Some(s) } }
@@ -78,7 +110,8 @@ fn run(path: PathBuf, threads: i32, rx: mpsc::Receiver<Job>, up: &mpsc::Sender<R
     let mut lm = Lm::open(&path, threads)?; let stop: Vec<i32> = [T, "<|plamo:bos|>"].iter().map(|s| lm.toks(s, false)).filter(|v| v.len() == 1).map(|v| v[0]).collect(); if !talk && stop.len() != 2 { bail!("{}", dokusho::l("翻訳のモデルの形が違います", "This is not the expected translation model")) } up.send(Ok(if talk { Some(lm.wrap()?) } else { None }))?;
     let mut held: Vec<i32> = vec![];
     while let Ok(job) = rx.recv() {
-        let (p, guess, mut seen, back) = match job { Job::Ask(p, g, s, b) => (p, g, s, Some(b)), Job::Warm(p) => (p, String::new(), None, None) }; let warm = back.is_none(); let _g = gate.lock();
+        if let Job::Weigh(p, o, b) = job { let _g = gate.lock(); let r = lm.weigh(&mut held, &p, &o, stop.first().copied().unwrap_or(unsafe { L::llama_vocab_eot(lm.v) })); if r.is_err() { held.clear(); lm.keep(0); } let _ = b.send(r); continue }
+        let (p, guess, mut seen, back) = match job { Job::Weigh(..) => continue, Job::Ask(p, g, s, b) => (p, g, s, Some(b)), Job::Warm(p) => (p, String::new(), None, None) }; let warm = back.is_none(); let _g = gate.lock();
         let mut go = || -> Result<String> {
             let toks = lm.toks(&p, true); if toks.is_empty() || toks.len() + MAX >= CTX as usize { bail!("発言が長すぎます") }
             let same = lm.keep(held.iter().zip(&toks).take_while(|(a, b)| a == b).count().min(toks.len() - 1)); let t0 = std::time::Instant::now(); let new = toks.len() - same; let mut t = lm.feed(&toks[same..], same, 1)?[0]; let t1 = t0.elapsed(); let start = toks.len(); held = toks; if warm { return Ok(String::new()) } let mut o = vec![];

@@ -5,7 +5,7 @@ use sherpa_onnx::*;
 use std::{io::{BufRead, BufReader, Read, Write}, path::{Path, PathBuf}, process::{Child, ChildStdin, Command, Stdio}, sync::mpsc::{Receiver, channel}, time::{Duration, SystemTime}};
 fn s(p: PathBuf) -> Option<String> { Some(p.to_string_lossy().into_owned()) }
 fn base(tokens: PathBuf, threads: i32) -> OfflineRecognizerConfig { let mut c = OfflineRecognizerConfig::default(); c.model_config.tokens = s(tokens); c.model_config.num_threads = threads; c }
-pub struct Onnx(OfflineRecognizer); unsafe impl Send for Onnx {}
+pub struct Onnx(OfflineRecognizer, /** 聞き取りの確かさが当てになると、測って確かめたもの */ bool); unsafe impl Send for Onnx {}
 impl Onnx {
     pub fn open(d: &Path, m: &crate::model::Model, lang: &str, th: i32) -> Result<Self> {
         let p = |x: &str| s(m.part(d, x)); let tag = Some(lang.split('-').next().unwrap_or(lang).to_string()); let mut c = base(m.part(d, "tokens.txt"), th); let k = &mut c.model_config; let one = s(m.main(d));
@@ -13,11 +13,32 @@ impl Onnx {
             "nemo" | "transducer" => { k.transducer = OfflineTransducerModelConfig { encoder: p("encoder"), decoder: p("decoder"), joiner: p("joiner") }; if m.kind == "nemo" { k.model_type = Some("nemo_transducer".into()) } }
             "whisper" => k.whisper = OfflineWhisperModelConfig { encoder: p("encoder"), decoder: p("decoder"), language: tag, task: Some("transcribe".into()), tail_paddings: -1, ..Default::default() }, "sense" => k.sense_voice = OfflineSenseVoiceModelConfig { model: one, language: tag, use_itn: true },
             "paraformer" => k.paraformer = OfflineParaformerModelConfig { model: one }, "nemo_ctc" => k.nemo_ctc = OfflineNemoEncDecCtcModelConfig { model: one }, "zipformer_ctc" => k.zipformer_ctc = OfflineZipformerCtcModelConfig { model: one }, x => bail!("{x}"),
-        } OfflineRecognizer::create(&c).map(Self).context(l("聞き取りの部品を読めません", "Cannot load the speech model"))
+        } let known = m.id == "parakeet"; OfflineRecognizer::create(&c).map(|r| Self(r, known)).context(l("聞き取りの部品を読めません", "Cannot load the speech model"))
     }
-    pub fn hear(&self, x: &[f32]) -> String { self.told(x).0 }
+    fn run(&self, x: &[f32]) -> Option<OfflineRecognizerResult> { let st = self.0.create_stream(); st.accept_waveform(16000, x); self.0.decode(&st); st.get_result() }
+    /// 聞こえた文と、聞き違いかもしれない語
+    pub fn hear(&self, x: &[f32]) -> (String, Vec<Doubt>) { self.run(x).map(|r| { let t = r.text.trim().to_string(); let d = if self.1 { doubts(&r.tokens, &r.ys_log_probs, &t) } else { vec![] }; (t, d) }).unwrap_or_default() }
     /// 聞こえた文と、声の言葉の印（SenseVoice だけが返す。例: ja）
-    pub fn told(&self, x: &[f32]) -> (String, String) { let st = self.0.create_stream(); st.accept_waveform(16000, x); self.0.decode(&st); st.get_result().map(|r| (r.text.trim().to_string(), r.lang.trim_matches(|c| "<|>".contains(c)).to_string())).unwrap_or_default() }
+    pub fn told(&self, x: &[f32]) -> (String, String) { self.run(x).map(|r| (r.text.trim().to_string(), r.lang.trim_matches(|c| "<|>".contains(c)).to_string())).unwrap_or_default() }
+}
+/// 聞き違いかもしれない語と、同じ語のうち文の何番目か
+pub type Doubt = (String, usize);
+/// 語の形。大文字と小文字、前後の句読点の違いを除く
+pub fn bare(w: &str) -> String { w.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase() }
+/// 聞き取りの確かさが低い語を選ぶ。語の確かさは、いちばん自信のない部分で見る。句読点の迷いは語の迷いではないので除く。
+/// 0.5 は、日本語話者と米国人の英語の会話で測って決めた値。印の約7割が本当に聞き違いだった
+fn doubts(tok: &[String], lp: &[f32], text: &str) -> Vec<Doubt> {
+    if tok.len() != lp.len() { return vec![] } let mut v: Vec<(String, f32)> = vec![];
+    for (t, p) in tok.iter().zip(lp) { let new = t.starts_with([' ', '▁']); let s = t.trim_start_matches([' ', '▁']); if new || v.is_empty() { v.push((String::new(), 0.)) } let w = v.last_mut().unwrap(); w.0 += s; if s.chars().any(char::is_alphanumeric) { w.1 = w.1.min(*p) } }
+    let v: Vec<_> = v.into_iter().map(|(w, p)| (bare(&w), p)).filter(|x| !x.0.is_empty()).collect(); if !v.iter().map(|x| x.0.clone()).eq(text.split_whitespace().map(bare).filter(|w| !w.is_empty())) { return vec![] } // 語の切れ目が文と合わなければ、印を付ける場所が決まらない
+    // 相づちは、聞き違えても話の意味が変わらない
+    let nod = |w: &str| ["uh", "um", "hmm", "mm", "mhm", "huh", "oh", "ah", "yeah", "yep", "okay", "ok", "wow"].contains(&w);
+    v.iter().enumerate().filter(|(_, x)| x.1 < 0.5f32.ln() && !nod(&x.0)).map(|(i, x)| (x.0.clone(), v[..i].iter().filter(|y| y.0 == x.0).count())).collect()
+}
+#[test] fn unsure_words() {
+    let t = |v: &[(&str, f32)], s: &str| doubts(&v.iter().map(|x| x.0.to_string()).collect::<Vec<_>>(), &v.iter().map(|x| x.1).collect::<Vec<_>>(), s);
+    assert_eq!(t(&[(" I", -0.1), (" sc", -0.2), ("an", -1.), (".", -0.1), (" I", -2.), (" go", -0.1), (",", -3.), (" yeah", -2.)], "I scan. I go, yeah"), [("scan".to_string(), 0), ("i".to_string(), 1)]);
+    assert!(t(&[(" a", -2.)], "a b").is_empty()); assert!(doubts(&["a".into()], &[], "a").is_empty());
 }
 struct Proc { p: Child, i: ChildStdin, o: Receiver<String>, base: String, n: usize, ready: bool }
 impl Drop for Proc { fn drop(&mut self) { let _ = self.p.kill(); let _ = self.p.wait(); } }
@@ -60,7 +81,7 @@ pub enum Ear { One(Onnx), Ja(Box<Haas>) }
 impl Ear {
     /// 話していない間に呼ぶ。聞き取りの予備が二重に載っている時間を短くする
     pub fn tick(&mut self) { if let Ear::Ja(h) = self { h.swap(false) } }
-    pub fn hear(&mut self, x: &[f32]) -> Result<String> { match self { Ear::One(o) => Ok(o.hear(x)), Ear::Ja(h) => h.hear(x).map(|t| tidy(&t)) } } }
+    pub fn hear(&mut self, x: &[f32]) -> Result<(String, Vec<Doubt>)> { match self { Ear::One(o) => Ok(o.hear(x)), Ear::Ja(h) => h.hear(x).map(|t| (tidy(&t), vec![])) } } }
 /// 日本語の字の間に入る空白を取る
 pub fn tidy(t: &str) -> String { kisoku::re::sub(r"(?<=[^\x00-\x7f]|\d) +(?=[^\x00-\x7f]|\d)", "", t).trim().into() }
 pub fn vad(m: &Path, pause: f32) -> Result<VoiceActivityDetector> {

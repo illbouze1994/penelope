@@ -9,7 +9,7 @@ use tokio::sync::watch;
 
 /// 一つの発言のいまの姿。変わるたびに丸ごと送るので、届く順が前後しても eid の大きいほうが正しい
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
-pub struct Ev { pub id: String, pub eid: u64, pub who: String, pub lang: String, /** out の言葉 */ #[serde(default)] pub to: String, pub state: String, pub at: u64, pub text: String, #[serde(default)] pub plain: String, #[serde(default)] pub out: String, #[serde(default)] pub maybe: Option<(String, String)>, /** 本人が言い直した。値は、言い直したほうの発言 */ #[serde(default)] pub again: Option<String>, /** このPCに届いた時刻。相手の時計は当てにしない */ #[serde(skip)] pub got: u64 }
+pub struct Ev { pub id: String, pub eid: u64, pub who: String, pub lang: String, /** out の言葉 */ #[serde(default)] pub to: String, pub state: String, pub at: u64, pub text: String, #[serde(default)] pub plain: String, #[serde(default)] pub out: String, #[serde(default)] pub maybe: Option<(String, String)>, /** 本人が言い直した。値は、言い直したほうの発言 */ #[serde(default)] pub again: Option<String>, /** 聞き違いかもしれない語と、text の中の同じ語のうち何番目か */ #[serde(default)] pub unsure: Vec<ear::Doubt>, /** このPCに届いた時刻。相手の時計は当てにしない */ #[serde(skip)] pub got: u64 }
 impl Ev {
     /// 見る人の言語での字幕
     pub fn line(&self, lang: &str) -> String { let s = if self.lang == lang { self.own() } else if self.to == lang { &self.out } else { "" }; if s.is_empty() { "…".into() } else { s.into() } }
@@ -24,7 +24,7 @@ pub fn now() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_m
 pub struct App {
     pub name: String, pub lang: String, pub read: String, /** つながっている相手が読む言葉 */ pub reads: Mutex<BTreeMap<String, String>>, todo: Mutex<Sender<Ev>>, pub dir: PathBuf, pub models: PathBuf, pub test: bool, pub keep: bool, pub seen: Mutex<BTreeMap<(u64, String), Ev>>, pub mine: Mutex<BTreeMap<u64, Ev>>, pub changed: watch::Sender<u64>, pub cuts: watch::Sender<u64>, pub log: Mutex<crate::log::Log>, pub sent: Mutex<BTreeMap<String, u64>>, last: AtomicU64, got: AtomicU64,
     pub kisoku: RwLock<Kisoku>, ear: Mutex<Ear>, ear2: Option<Mutex<Onnx>>, mt: Mt, pub topic: RwLock<(String, String)>, heard: Mutex<Heard>, /** 話し方の記録。このPCの外へは出さない */ pub style: Mutex<Style>, base: Mutex<Vec<String>>, pub feed: Mutex<Sender<Vec<f32>>>, pub busy: AtomicU64, n: AtomicU64, end: f32, pause: f32, gate: Arc<Mutex<()>>, line: Mutex<Option<Chain>>, waiting: AtomicU64, early: f32, people: Arc<Mutex<Vec<String>>>, pub look: RwLock<crate::look::Look>, pub mic: Mutex<Result<String, String>>, /** 声、何かの音、音の流れが、最後に届いた時刻 */ pub voice: AtomicU64, pub sound: AtomicU64, pub flow: AtomicU64, /** 画面に出すまでの間の、いちばん大きい音 */ pub peak: Mutex<f32>,
-    /** 資料から取った名前 */ names: RwLock<Names>, /** 会話に出た題材の語。相手にも渡す */ pub said: Mutex<Vec<Pair>>, /** 相手から届いたコンテクスト */ pub given: Mutex<BTreeMap<String, Gift>>, /** 自分の題材の題名と主な用語 */ mine_too: Mutex<Gift>, /** 題材の題名や用語を相手に渡さない */ pub hide: AtomicBool, /** 相手に渡すコンテクストが変わった回数 */ pub turn: AtomicU64, /** 相手の言い直しで、聞き取りに教える語が増えた */ fresh: AtomicBool, /** 続けて聞こえた、設定と違う言葉とその回数 */ pub other: Mutex<(String, u32)>,
+    /** 資料から取った名前 */ names: RwLock<Names>, /** 会話に出た題材の語。相手にも渡す */ pub said: Mutex<Vec<Pair>>, /** 相手から届いたコンテクスト */ pub given: Mutex<BTreeMap<String, Gift>>, /** 自分の題材の題名と主な用語 */ mine_too: Mutex<Gift>, /** 題材の題名や用語を相手に渡さない */ pub hide: AtomicBool, /** 相手に渡すコンテクストが変わった回数 */ pub turn: AtomicU64, /** 相手の言い直しで、聞き取りに教える語が増えた */ fresh: AtomicBool, /** あとの話で訳し直すために持つ、自分の最近の発言 */ past: Mutex<VecDeque<Past>>, /** 発言が増えたことを、訳し直す側に知らせる */ more: Mutex<Sender<()>>, /** あとの話で訳し直さない */ pub stay: AtomicBool, /** 聞き違いかもしれない語に印を付けない */ pub trust: AtomicBool, /** 続けて聞こえた、設定と違う言葉とその回数 */ pub other: Mutex<(String, u32)>,
 }
 /// 声のかたまり、話し終わった時刻、まだ話している途中か
 type Part = (Vec<f32>, Instant, bool);
@@ -38,6 +38,12 @@ fn manner(dir: &std::path::Path) -> Style { let mut s = Style::load(&std::fs::re
 /// 開くときに聞き取りへ教える語。話し方の記録にある語を、題材の語の前に置く
 pub fn first(dir: &std::path::Path, k: &Kisoku, b: &[String]) -> Vec<String> { blend(Talk::new().ear(k, "ja", 40, Some(&manner(dir))), b) }
 fn blend(v: Vec<String>, b: &[String]) -> Vec<String> { v.into_iter().filter(|w| !w.contains(['=', ' ']) && !b.iter().any(|x| x.split('=').any(|x| x == w))).map(|w| format!("{w}={w}")).chain(b.iter().cloned()).collect() }
+/// あとの話で訳し直すときに要る、訳したときの材料。gain は、いま出している候補の支え
+struct Past { id: String, text: String, plain: String, terms: Vec<Pair>, to: String, prev: Vec<(bool, String, String)>, out: String, /** 最後に見比べた発言 */ last: String, gain: f32 }
+/// 訳し直しでさかのぼる発言の数と、秒数
+const LOOK: (usize, u64) = (6, 40);
+/// 訳し直すのは短い発言だけ。長い文は、それだけで意味が決まりやすく、言い回しの違うだけの訳が増える
+fn brief(t: &str, l: &str) -> bool { if ["ja", "zh-hans", "zh-hant", "ko"].contains(&l) { t.chars().count() <= 36 } else { t.split_whitespace().count() <= 14 } }
 /// 途中で切れて、続きを待っている文
 struct Chain { text: String, ev: Ev, prev: Vec<(bool, String, String)>, n: usize, at: Instant, open: bool }
 /// これより長く話したら、次の息継ぎでいったん区切る。切れた文はつなぎ直すので、短めでよい
@@ -46,8 +52,8 @@ impl App {
     #[allow(clippy::too_many_arguments)]
     pub fn new(name: String, lang: String, read: String, dir: PathBuf, models: PathBuf, test: bool, keep: bool, kisoku: Kisoku, ear: Ear, ear2: Option<Onnx>, mt: Mt, topic: (String, String), pause: f32, end: f32, early: f32, gate: Arc<Mutex<()>>) -> Result<(Arc<Self>, Receiver<Vec<f32>>)> {
         let set = crate::start::Set::load(&dir); let mut heard = Heard::default(); if let Some((n, s)) = set.back { heard.talk.reach(n, s * 1000) } let topic = RwLock::new(topic); let style = Mutex::new(manner(&dir));
-        let (tx, rx) = channel(); let (todo, jobs) = channel(); std::fs::create_dir_all(&dir)?; let people = if let Ear::Ja(h) = &ear { h.people.clone() } else { Default::default() }; let mut look = crate::look::Look::load(&dir); look.meet(&name);
-        let log = Mutex::new(crate::log::Log::new(&dir)); let a = Arc::new(Self { read, reads: Default::default(), todo: Mutex::new(todo), log, sent: Default::default(), cuts: watch::channel(0).0, name, lang, dir, models, test, keep, seen: Default::default(), mine: Default::default(), changed: watch::channel(0).0, last: AtomicU64::new(0), got: AtomicU64::new(0), kisoku: RwLock::new(kisoku), ear: Mutex::new(ear), ear2: ear2.map(Mutex::new), mt, topic, heard: Mutex::new(heard), style, base: Default::default(), feed: Mutex::new(tx), busy: AtomicU64::new(0), n: AtomicU64::new(0), pause, end, gate, line: Mutex::new(None), waiting: AtomicU64::new(0), early, people, look: RwLock::new(look), mic: Mutex::new(Ok(if test { "試験用の音".into() } else { String::new() })), voice: AtomicU64::new(0), sound: AtomicU64::new(0), flow: AtomicU64::new(0), peak: Default::default(), names: Default::default(), said: Default::default(), given: Default::default(), mine_too: Default::default(), hide: AtomicBool::new(set.hide), turn: AtomicU64::new(0), fresh: AtomicBool::new(false), other: Default::default() }); let b = a.clone(); std::thread::spawn(move || b.render(jobs)); Ok((a, rx))
+        let (tx, rx) = channel(); let (todo, jobs) = channel(); let (more, news) = channel(); std::fs::create_dir_all(&dir)?; let people = if let Ear::Ja(h) = &ear { h.people.clone() } else { Default::default() }; let mut look = crate::look::Look::load(&dir); look.meet(&name);
+        let log = Mutex::new(crate::log::Log::new(&dir)); let a = Arc::new(Self { read, reads: Default::default(), todo: Mutex::new(todo), log, sent: Default::default(), cuts: watch::channel(0).0, name, lang, dir, models, test, keep, seen: Default::default(), mine: Default::default(), changed: watch::channel(0).0, last: AtomicU64::new(0), got: AtomicU64::new(0), kisoku: RwLock::new(kisoku), ear: Mutex::new(ear), ear2: ear2.map(Mutex::new), mt, topic, heard: Mutex::new(heard), style, base: Default::default(), feed: Mutex::new(tx), busy: AtomicU64::new(0), n: AtomicU64::new(0), pause, end, gate, line: Mutex::new(None), waiting: AtomicU64::new(0), early, people, look: RwLock::new(look), mic: Mutex::new(Ok(if test { "試験用の音".into() } else { String::new() })), voice: AtomicU64::new(0), sound: AtomicU64::new(0), flow: AtomicU64::new(0), peak: Default::default(), names: Default::default(), said: Default::default(), given: Default::default(), mine_too: Default::default(), hide: AtomicBool::new(set.hide), turn: AtomicU64::new(0), fresh: AtomicBool::new(false), past: Default::default(), more: Mutex::new(more), stay: AtomicBool::new(set.stay), trust: AtomicBool::new(set.trust), other: Default::default() }); let (b, c) = (a.clone(), a.clone()); std::thread::spawn(move || b.render(jobs)); std::thread::spawn(move || c.review(news)); Ok((a, rx))
     }
     /// 調べるための記録。ふだんは失敗だけを残し、話した内容は残さない
     pub fn put(&self, file: &str, v: &impl Serialize) { if !self.test && !self.keep && file != "errors.jsonl" { return } if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(self.dir.join(file)) { let _ = writeln!(f, "{}", serde_json::to_string(v).unwrap_or_default()); } }
@@ -96,8 +102,8 @@ impl App {
     /// 話者の名前の色を決める
     pub fn paint(&self, who: &str) { if !self.look.read().unwrap().known(who) { self.look.write().unwrap().meet(who) } }
     /// 自分か相手の発言を字幕に入れる
-    pub fn show(&self, e: Ev) { let _ = calm(|| self.heed(&e, false)); self.put_in(e) }
-    fn put_in(&self, mut e: Ev) { let k = (e.at, e.id.clone()); let need = e.lang != self.read && e.to != self.read && e.state != "gone"; let mut job = None;
+    pub fn show(&self, e: Ev) { let _ = calm(|| self.heed(&e, false)); let done = matches!(e.state.as_str(), "done" | "maybe"); self.put_in(e); if done { let _ = self.more.lock().unwrap().send(()); } }
+    fn put_in(&self, mut e: Ev) { if self.trust.load(SeqCst) { e.unsure.clear() } let k = (e.at, e.id.clone()); let need = e.lang != self.read && e.to != self.read && e.state != "gone"; let mut job = None;
         // 相手の英語にも、このPCの資料の名前を当てる。相手の訳がその名前を取り違えていれば、訳もここで直す
         if !need && e.who != self.name && e.lang == "en" && matches!(e.state.as_str(), "open" | "done" | "maybe") && !e.text.is_empty() { let t = self.right(e.own(), "en"); let new = t != e.own(); if new { e.plain = t } if e.to == self.read && !e.out.is_empty() && (new || self.kisoku.read().unwrap().book.find_to(e.own(), "en", lang::rule(&self.read)).iter().any(|x| x.weight > 4. && !x.table && x.targets.len() == 1 && x.heard.split(' ').all(|w| w.starts_with(char::is_uppercase) || w.len() < 4) && !e.out.contains(&x.targets[0]))) { job = Some(e.clone()) } } { let mut s = self.seen.lock().unwrap(); if s.get(&k).is_some_and(|o| o.eid >= e.eid) || s.len() >= crate::log::ROOM && e.who != self.name && !s.contains_key(&k) { return } if self.test { self.put("screen.jsonl", &serde_json::json!({"now": now(), "ev": e})) } if e.state == "gone" { s.remove(&k); } else { let w = e.who.clone(); e.got = stamp(&self.got);
             // 自分の読む言葉の訳が付いていなければ、ここで訳す。できるまでは、前に出した訳を出しておく
@@ -143,6 +149,28 @@ impl App {
         let odd = match to { "ja" => "[^\\s\\S]", "zh-hans" | "zh-hant" => "[ぁ-んァ-ヶ]", _ => "[ぁ-んァ-ヶ一-龥]" };
         let o = if kisoku::re::has(odd, &o) { self.mt.ask(self.mt.prompt(&p.plain, &p.terms, lang, to, &[], &self.topic.read().unwrap()), "", None).ok().filter(|x| !kisoku::re::has(odd, x)).unwrap_or(o) } else { o }; let (o, c) = self.kisoku.read().unwrap().after_to(text, &p.plain, &o, l, r, &bare); Ok((p, o, c))
     }
+    /// 訳の計算が空いているか。だれかの訳を待たせないよう、自分が話している間も空いていないことにする
+    fn idle(&self) -> bool { self.busy.load(SeqCst) == 0 && now().saturating_sub(self.voice.load(SeqCst)) > 400_000 && !self.stay.load(SeqCst) }
+    /// 発言が増えるたびに、手前の自分の発言を、そこまでの話を見せて訳し直す。前提のおかげで訳が変わったら、元の字幕は残したまま「もしかすると」に出す
+    fn review(self: Arc<Self>, rx: Receiver<()>) {
+        while rx.recv().is_ok() {
+            // 途中で話し始めたら、そこでやめる。黙ったら、増えた分も入れて残りから続ける
+            'a: loop { while rx.try_recv().is_ok() {} if self.stay.load(SeqCst) { break } if !self.idle() { std::thread::sleep(Duration::from_millis(100)); continue }
+                let all = self.recent(40, |e| matches!(e.state.as_str(), "done" | "maybe" | "open") && !e.text.is_empty()); let Some(new) = all.last().filter(|e| e.state != "open") else { break };
+                let ids: Vec<String> = self.past.lock().unwrap().iter().rev().filter(|p| p.last != new.id && p.id != new.id).map(|p| p.id.clone()).collect();
+                for id in ids { let Some(i) = all.iter().position(|e| e.id == id) else { continue }; let e = &all[i]; if all.len() - 1 - i > LOOK.0 || new.at.saturating_sub(e.at) > LOOK.1 * 1_000_000 || e.again.is_some() { continue }
+                    let late: Vec<_> = all[i + 1..].iter().filter(|x| x.again.is_none()).map(|x| (x.who == self.name, x.who.clone(), x.told(&self.lang))).filter(|x| !x.2.starts_with('…')).collect();
+                    let (x, lang, to, was, text, plain, prev, gain) = { let g = self.past.lock().unwrap(); let Some(p) = g.iter().find(|p| p.id == id && p.text == e.text) else { continue }; if e.maybe.is_some() && p.gain == 0. { continue } // 聞き取りの迷いで出した候補は、そのままにする
+                        let t = self.topic.read().unwrap(); let ask = |v: &[(bool, String, String)]| self.mt.prompt(&p.plain, &p.terms, &self.lang, &p.to, &ctx(v), &t); let both: Vec<_> = p.prev.iter().cloned().chain(late).collect(); ((ask(&p.prev), ask(&both)), lang::rule(&self.lang), p.to.clone(), p.out.clone(), p.text.clone(), p.plain.clone(), p.prev.iter().map(|x| x.2.clone()).collect::<Vec<_>>(), p.gain) };
+                    let a = self.clone(); let t0 = Instant::now(); let r = calm(|| self.mt.again(&mt::Again { old: x.0, new: x.1, was: &was }, move || a.idle())); if !self.idle() { continue 'a }
+                    if let Some(p) = self.past.lock().unwrap().iter_mut().find(|p| p.id == id) { p.last = new.id.clone() } if self.test { self.put("late.jsonl", &serde_json::json!({"id": id, "new": new.id, "was": was, "got": r.as_ref().ok(), "ms": t0.elapsed().as_millis() as u64})) }
+                    let Ok(Some((y, v))) = r else { continue }; let Some(a) = mt::turned(&v).filter(|a| *a > gain) else { continue };
+                    let Ok(y) = calm(|| Ok(self.kisoku.read().unwrap().after_to(&text, &plain, &y, lang, lang::rule(&to), &prev).0)) else { continue }; if y == was { continue }
+                    let Some(mut e) = self.mine.lock().unwrap().values().find(|o| o.id == id && o.text == text && o.out == was && o.again.is_none()).cloned() else { continue };
+                    if let Some(p) = self.past.lock().unwrap().iter_mut().find(|p| p.id == id) { p.gain = a } e.maybe = Some((e.own().into(), y)); e.state = "maybe".into(); self.say(e)
+                } break }
+        }
+    }
     /// 声を受け取り続け、息継ぎごとに先に訳しておき、黙ったら確定する
     pub fn listen(self: &Arc<Self>, rx: Receiver<Vec<f32>>) -> Result<()> {
         let v = ear::vad(&self.models, self.pause)?; let (mut buf, mut off, mut fed): (Vec<f32>, usize, usize) = (vec![], 0, 0); let mut cur: Option<(usize, usize, Parts)> = None; let (mut on, mut from, mut told, mut past, mut real) = (false, 0usize, 0usize, 0usize, false);
@@ -184,7 +212,7 @@ impl App {
         loop {
             let Some((mut x, mut end, mut early)) = next.take().or_else(|| rx.recv().ok()) else { break }; parts += 1; while let Ok(y) = rx.try_recv() { (x, end, early) = y; parts += 1 }
             let t0 = Instant::now(); let r = { let mut e = self.ear.lock().unwrap(); let _g = self.gate.lock(); e.hear(&x) };
-            let mut bit = match r { Ok(t) => t, Err(e) => { self.put("errors.jsonl", &e.to_string()); self.say(Ev { state: "failed".into(), text: miss(&self.lang).into(), out: miss(&ev.to).into(), ..ev.clone() }); half = None; continue } };
+            let (mut bit, doubt) = match r { Ok(t) => t, Err(e) => { self.put("errors.jsonl", &e.to_string()); self.say(Ev { state: "failed".into(), text: miss(&self.lang).into(), out: miss(&ev.to).into(), ..ev.clone() }); half = None; continue } };
             // 短い声は化けやすいので、二つ目の耳が相づちだと言えばそちらを採る
             let mut alt = None; if !early && x.len() < 16000 * 14 / 10 { let a = self.second(&x); if fixup::nod(&a) && self.lang == "ja" { bit = a.clone() } else if self.lang == "ja" && x.len() < 16000 * 12 / 10 && fixup::alike(&bit, &a) < 0.3 { self.put("dropped.jsonl", &(&bit, &a)); continue } alt = Some(a) } // 二つの耳が全く違うなら、字幕にしない
             let heard = Instant::now(); if !bit.chars().any(char::is_alphanumeric) { continue }
@@ -192,13 +220,15 @@ impl App {
             if self.lang == "ja" && fixup::nod(&bit) && self.recent(1, |_| true).first().is_some_and(|e| e.who == self.name) { continue }
             if head.is_none() && soft.as_ref().is_some_and(|_| fixup::follows(&bit, &self.lang)) { head = soft.take(); (ev, prev) = pick(&head, None) } else { soft = None }
             let text = head.as_ref().map_or(bit.clone(), |c| lang::join(&c.text, &bit, &self.lang)); let old: Ev = last.as_ref().map_or(ev.clone(), |l| l.0.clone());
-            half = Some(ev.clone()); self.say(Ev { state: "hearing".into(), text: text.clone(), plain: String::new(), ..old.clone() }); if let Ok(y) = rx.try_recv() { next = Some(y); continue } // もっと新しい声が来ていれば、古い分は訳さない
+            // つないだ文では、前の分にある同じ語の数だけ番号がずれる
+            let unsure: Vec<_> = { let had: Vec<String> = head.as_ref().map_or(vec![], |c| c.text.split_whitespace().map(ear::bare).collect()); head.iter().flat_map(|c| c.ev.unsure.clone()).chain(doubt.into_iter().map(|(w, n)| { let k = had.iter().filter(|x| **x == w).count(); (w, n + k) })).collect() };
+            half = Some(ev.clone()); self.say(Ev { state: "hearing".into(), text: text.clone(), plain: String::new(), unsure: vec![], ..old.clone() }); if let Ok(y) = rx.try_recv() { next = Some(y); continue } // もっと新しい声が来ていれば、古い分は訳さない
             let (p, out, bad) = if old.text == text && last.is_some() { *first.lock().unwrap() = None; let l = last.take().unwrap(); (l.1, l.0.out, l.2) } else {
                 // 訳は、できた所から字幕に出す。前に出した訳より短いうちは出さない
-                *first.lock().unwrap() = None; if !old.out.is_empty() { guess = old.out.clone() } let (sent, done) = (sent.clone(), parts); let (a, f, b, mut long, mut k) = (self.clone(), first.clone(), Ev { state: "typing".into(), text: text.clone(), ..old.clone() }, old.out.chars().count(), 0);
+                *first.lock().unwrap() = None; if !old.out.is_empty() { guess = old.out.clone() } let (sent, done) = (sent.clone(), parts); let (a, f, b, mut long, mut k) = (self.clone(), first.clone(), Ev { state: "typing".into(), text: text.clone(), unsure: vec![], ..old.clone() }, old.out.chars().count(), 0);
                 self.convert(true, &text, &self.lang, &old.to, &prev, &guess, Some(Box::new(move |s| { k += 1; if k % 3 == 0 && s.chars().count() > long { long = s.chars().count(); f.lock().unwrap().get_or_insert_with(Instant::now); a.say(Ev { out: s.into(), ..b.clone() }) } sent.load(SeqCst) <= done }))).unwrap_or_else(|e| { self.put("errors.jsonl", &e.to_string()); (Prep { plain: text.clone(), ..Default::default() }, lost(&old.to).into(), vec![]) }) };
             if let Ok(y) = rx.try_recv() { guess = out; next = Some(y); continue }
-            let e = Ev { state: "draft".into(), text, plain: p.plain.clone(), out, ..ev.clone() }; self.say(e.clone()); last = Some((e, p, bad, x, end, t0, heard, Instant::now(), bit, alt));
+            let e = Ev { state: "draft".into(), text, plain: p.plain.clone(), out, unsure, ..ev.clone() }; self.say(e.clone()); last = Some((e, p, bad, x, end, t0, heard, Instant::now(), bit, alt));
         }
         let Some((mut e, p, bad, x, end, t0, heard, made, bit, alt)) = last else {
             // 出しかけた字幕は、つなぐ前の姿に戻すか、取り下げる
@@ -210,6 +240,7 @@ impl App {
         let alt = match alt { Some(a) => a, None if open || self.waiting.load(SeqCst) > 0 => String::new(), None => self.second(&x) }; let whole = head.as_ref().map_or(alt.clone(), |c| lang::join(&c.text, &alt, &self.lang)); let k = !open && !alt.is_empty() && self.kisoku.read().unwrap().differs(&bit, &alt, lang::rule(&self.lang));
         let m = if open { None } else if k { let (p, o, _) = self.convert(true, &whole, &self.lang, &e.to, &prev, &e.out, None)?; Some((p.plain, o)) } else if let Some(s) = &p.maybe_subject { Some((s.clone(), self.mt.ask(self.mt.prompt(s, &p.terms, &self.lang, &e.to, &ctx(&prev), &self.topic.read().unwrap()), &e.out, None)?)) } else { None };
         if m.as_ref().is_some_and(|m| m.0 != e.plain && m.1 != e.out) { e.maybe = m; e.state = "maybe".into(); self.say(e.clone()) }
+        if !open && p.fixed.is_none() && brief(&e.plain, &self.lang) { let mut g = self.past.lock().unwrap(); g.retain(|x| x.id != e.id); g.push_back(Past { id: e.id.clone(), text: e.text.clone(), plain: e.plain.clone(), terms: p.terms.clone(), to: e.to.clone(), prev: prev.clone(), out: e.out.clone(), last: String::new(), gain: 0. }); while g.len() > LOOK.0 { g.pop_front(); } } if !open { let _ = self.more.lock().unwrap().send(()); }
         #[cfg(target_os = "macos")] eprintln!("字幕 {} {}ms", e.lang, ms(made, end));
         self.put("turns.jsonl", &serde_json::json!({"id": e.id, "who": e.who, "lang": e.lang, "bit": bit, "open": open, "text": e.text, "plain": e.plain, "out": e.out, "maybe": e.maybe, "alt": alt, "fixes": p.fixes, "flags": p.flags, "terms": p.terms, "check": bad, "sec": x.len() as f32 / 16000., "parts": parts, "hear_ms": ms(heard, t0), "mt_ms": ms(made, heard), "first_ms": first.lock().unwrap().map_or(ms(made, end), |f| ms(f, end)), "draft_ms": ms(made, end), "shown_ms": ms(fin, end), "prev": prev.iter().map(|p| &p.2).collect::<Vec<_>>()})); Ok(())
     }

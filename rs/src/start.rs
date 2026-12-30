@@ -7,7 +7,7 @@ use std::{collections::BTreeMap, path::{Path, PathBuf}, sync::{Arc, Mutex, OnceL
 use tower::ServiceExt;
 use crate::{lang, web::{esc, shell}};
 #[derive(Serialize, Deserialize, Clone, Default)] #[serde(default)]
-pub struct Set { pub name: String, pub lang: String, /** 読む言葉。空なら話す言葉と同じ */ pub read: String, pub mic: String, pub ui: String, /** 話す言葉ごとの、選んだ聞き取りのモデル。無ければおすすめ */ pub ears: BTreeMap<String, String>, /** 翻訳のモデル。空ならおすすめ */ pub mt: String, /** 言葉の聞き方の版。0 は、話す言葉と読む言葉を別々に聞いていた 1.0.0 */ pub v: u8, /** 資料の題名や用語を、つないだ相手に渡さない */ pub hide: bool, /** 言い直しをさかのぼる発言の数と秒数。無ければ初めの値 */ pub back: Option<(usize, u64)> }
+pub struct Set { pub name: String, pub lang: String, /** 読む言葉。空なら話す言葉と同じ */ pub read: String, pub mic: String, pub ui: String, /** 話す言葉ごとの、選んだ聞き取りのモデル。無ければおすすめ */ pub ears: BTreeMap<String, String>, /** 翻訳のモデル。空ならおすすめ */ pub mt: String, /** 言葉の聞き方の版。0 は、話す言葉と読む言葉を別々に聞いていた 1.0.0 */ pub v: u8, /** 資料の題名や用語を、つないだ相手に渡さない */ pub hide: bool, /** 言い直しをさかのぼる発言の数と秒数。無ければ初めの値 */ pub back: Option<(usize, u64)>, /** あとの話で、前の発言を訳し直さない */ pub stay: bool, /** 聞き違いかもしれない語に印を付けない */ pub trust: bool }
 /// 用紙から届くもの
 #[derive(Deserialize, Default)] #[serde(default)] pub struct Sheet { name: String, lang: String, read: String, mic: String, ear: String, mt: String }
 impl Set {
