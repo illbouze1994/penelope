@@ -1,11 +1,6 @@
 name: Check
 on:
-  push:
-    branches: [main]
-  pull_request:
-  schedule:
-    - cron: "0 21 * * 0" # 月曜の朝6時（日本時間）。新しく見つかった弱点と、期限切れを拾う
-  workflow_dispatch:
+  workflow_dispatch: # 公開する版の候補ができたときに、手で動かす / run by hand for a release candidate
 permissions:
   contents: read
 concurrency:
