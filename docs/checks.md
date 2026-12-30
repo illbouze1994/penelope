@@ -27,7 +27,8 @@ OSV-Scannerが見るのは Rust の部品だけです。`scripts/setup.sh` が�
 ## 2. 配布物の検査と公開
 1. Windows版とMac版を組み立てます（[build.md](build.md)）。
 2. `scripts/release.sh Penelope_Windows.zip Penelope_Mac.zip`: 上の検査を全部通し、ClamAVでzipと展開した中身を調べ、合格したものだけを、照合値と一緒に下書きのReleaseに置きます。
-3. GitHubの「Release」ワークフローをタグを指定して動かすと、下書きの配布物をもう一度調べ、合格したら公開します。
+3. GitHubの「Try on Mac」ワークフローをタグを指定して動かすと、下書きのMac版を本物のMac（Apple Silicon）で開き、読み上げの録音から字幕が出るかを確かめます。マイク、Gatekeeperの警告、相手との接続は見ません。中身は `scripts/try-mac.sh` です。
+4. GitHubの「Release」ワークフローをタグを指定して動かすと、下書きの配布物をもう一度調べ、合格したら公開します。
 
 ClamAVの検出には深刻度がないので、1件でも見つかれば不合格です。誤検知と確かめたものだけ、`clamav-allow.toml` に理由と期限を書いて外せます。定義を新しくできないときも不合格にします。
 

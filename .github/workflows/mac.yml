@@ -1,0 +1,31 @@
+# 下書きのReleaseに置いたMac版のzipを、本物のMac（Apple Silicon）で動かしてみる。公開の前に手で動かす
+name: Try on Mac
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 試すタグ（例 v0.9.9） / tag of the draft release
+        required: true
+permissions:
+  contents: write # 下書きのReleaseを読むのに要る / needed to read a draft release
+jobs:
+  try:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 配布物を取ってきて、照合値を確かめる
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: mkdir dist && gh release download "$TAG" --dir dist -p Penelope_Mac.zip -p SHA256SUMS.txt && cd dist && grep ' Penelope_Mac.zip$' SHA256SUMS.txt | shasum -a 256 -c -
+      - run: bash scripts/try-mac.sh dist/Penelope_Mac.zip out
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: try-mac
+          path: out
+          retention-days: 7
