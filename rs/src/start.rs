@@ -53,7 +53,7 @@ pub fn form(s: &Set, models: &Path, to: &str, button: &str, mics: &[String], mor
 }
 /// 相手とつなぐときに、何を外へ送るか
 pub fn relay() -> &'static str {
-        l("相手を見つけるために外の中継を使います。送るのは字幕の文字と、題材の題名、資料から取った用語や人名だけで、途中では読めないように暗号化されます。声と資料の本文は送りません。", "An outside relay is used to find the others. Only subtitle text, the titles of your topic materials, and terms and names taken from them are sent, encrypted so nobody in between can read them. Your voice and the text of the materials are never sent.")
+        l("相手を見つけるために外の中継を使います。送るのは字幕の文字と、題材の題名、資料から取った用語や人名、会話に出た用語と訳、相手を見分けるための値だけで、途中では読めないように暗号化されます。声と資料の本文は送りません。", "An outside relay is used to find the others. Only subtitle text, the titles of your topic materials, terms and names taken from them, terms that come up with their translations, and values used to recognise each other are sent, encrypted so nobody in between can read them. Your voice and the text of the materials are never sent.")
 }
 /// 開いてから終わるまで、同じ受け口で画面を出し続ける。準備ができるまでは設定か準備中の画面、できたら字幕の画面。
 /// 窓とは同じアプリの中で直接やりとりし、通信の口は開かない

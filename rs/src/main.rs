@@ -1,6 +1,6 @@
 //! 会話を互いの言葉に訳す字幕アプリ。1人1台で動かす。声も文字も外の翻訳サービスには送らない。
 #![cfg_attr(windows, windows_subsystem = "windows")]
-mod app; mod ear; mod fetch; mod lang; mod link; mod log; mod look; mod model; mod mt; mod names; mod start; mod web; #[cfg(app)] mod win;
+mod app; mod ear; mod fetch; mod lang; mod link; mod log; mod look; mod model; mod mt; mod names; mod pair; mod start; mod web; mod who; #[cfg(app)] mod win;
 use anyhow::{Context, Result};
 use dokusho::l;
 use std::{collections::HashMap, path::PathBuf, time::Instant};
