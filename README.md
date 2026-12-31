@@ -15,7 +15,9 @@ The rest is left to the quick back-and-forth between people. If something looks 
 
 If you got one part wrong, repeat the sentence with the fix, such as "No, I mean the meeting starts at four." In most cases Penelope marks the earlier line as said again and translates what follows with the corrected line in mind. It picks up the background from the documents and dictionaries you already have, so there is no need to type in terms one by one.
 
-![The conversation screen, with Japanese speech translated into English](docs/images/subtitles.en.webp)
+![Aoi and Ben talking. "Hake" is heard as "hate" and gets a dotted underline. Ben says it again, the earlier line is marked as said again, Aoi checks what Ben meant, and they understand each other](docs/images/conversation.webp)
+
+The voices are synthetic. The video is not sped up. We chose a word that is easy to mishear.
 
 ## What makes Penelope different
 
