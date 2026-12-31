@@ -39,7 +39,7 @@ First check that you can copy text out of the PDF and paste it correctly. PDFs w
 ■ Connect to the others
 On the "Connect" page, copy your invitation code and send it. The other person pastes it into their app and presses "Join".
 Give the other person this whole folder, but leave out "data" (your settings and records) and "kai" (your materials and dictionaries).
-People you have connected to before reconnect automatically. To use Penelope with a different group, open "Starting a different group" at the bottom of "Connect" and get a new code.
+People you have connected to before reconnect automatically. To use Penelope with a different group, open "Starting a different group" at the bottom of "Connect" and get a new code. If even one person in the new group is still connected to your earlier contacts, you will be connected to them again through that person, so everyone in the new group should get a new code before connecting.
 If Windows asks to allow network access, allow it.
 
 ■ Conversation records
