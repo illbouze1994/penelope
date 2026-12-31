@@ -6,7 +6,7 @@ Linux（x86-64）の上で、Linux版、Windows版、Mac版（Apple Silicon）�
 ## 最初に用意するもの
 
 1. **lib/sys**（翻訳の土台）と **sherpa-onnx 2.0.4**（聞き取り）: `scripts/setup.sh linux windows mac` が、照合値を確かめて取ってくる。
-   - lib/sys は、crates.io の `llama-cpp-sys-2` 0.1.161 の中の `llama.cpp` を、ggml-org/llama.cpp のタグ `v1.0.0` に入れ替えて、`lib/patches` の2つの差分を当てたもの（GPUの部品を使わない、待ち合わせの直し）。
+   - lib/sys は、crates.io の `llama-cpp-sys-2` 0.1.161 の中の `llama.cpp` を、ggml-org/llama.cpp のタグ `v1.0.0` に入れ替えて、`lib/patches` の3つの差分を当てたもの（GPUの部品を使わない、待ち合わせの直し、公開元の 50518b64 と 838d9424 から取った CVE-2026-133710 の直し）。
    - sherpa-onnx は、PyPI の `sherpa-onnx-core` 2.0.4 の wheel の中の `sherpa_onnx/lib`。Pythonは動かさない。
 2. **haas-gguf**（日本語の聞き取りの子プロセス）: https://github.com/third-intelligence/haas-asr の `e8764a8b01a3db66b1260eb43b424c3a3536828a`、`ondevice/gguf`。
    - `cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --target haas-gguf`。BLAS、CUDA、Vulkan は切る。ggml 1.2.0 は CMake が照合値を確かめて取ってくる。

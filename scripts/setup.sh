@@ -7,14 +7,14 @@ get() { curl -fsSL --retry 3 -o "$T/$1" "$2"; echo "$3  $T/$1" | sha256sum -c --
 wheel() { [ -d "$2/sherpa_onnx/lib" ] && return; get "$1.whl" "$3" "$4"; mkdir -p "$2"; python3 -I -c 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); [z.extract(n,sys.argv[2]) for n in z.namelist() if n.startswith("sherpa_onnx/lib/")]' "$T/$1.whl" "$2"; }
 
 # lib/sys: crates.io の llama-cpp-sys-2 の中の llama.cpp を、公開元の v1.0.0 に入れ替えて、パッチを当てる
-if [ ! -f lib/sys/.ready ]; then
+if [ ! -f lib/sys/.ready2 ]; then  # パッチを増やしたら、番号も変える。前に用意したものを作り直させるため
   rm -rf lib/sys
   get sys.crate https://static.crates.io/crates/llama-cpp-sys-2/llama-cpp-sys-2-0.1.161.crate e9bea77fde41bbc15a278891cd5edd2ba07c5260d162614b41080ba1f100b39b
   get llama.tgz https://codeload.github.com/ggml-org/llama.cpp/tar.gz/refs/tags/v1.0.0 3f5f750e36326aea4d65c7623e7d597a33e395d65f4d76e5e0532171f252532b
   mkdir -p lib/sys "$T/llama"; tar xzf "$T/sys.crate" -C lib/sys --strip-components=1; tar xzf "$T/llama.tgz" -C "$T/llama" --strip-components=1
   rm -rf lib/sys/llama.cpp; mv "$T/llama" lib/sys/llama.cpp
-  patch -s -d lib/sys -p1 < lib/patches/llama-cpp-sys-2-0.1.161.patch; patch -s -d lib/sys/llama.cpp -p1 < lib/patches/llama.cpp-1.0.0.patch
-  touch lib/sys/.ready
+  patch -s -d lib/sys -p1 < lib/patches/llama-cpp-sys-2-0.1.161.patch; patch -s -d lib/sys/llama.cpp -p1 < lib/patches/llama.cpp-1.0.0.patch; patch -s -d lib/sys/llama.cpp -p1 < lib/patches/llama.cpp-1.0.0-hrm-text.patch
+  touch lib/sys/.ready2
 fi
 
 P=https://files.pythonhosted.org/packages
