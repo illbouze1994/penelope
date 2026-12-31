@@ -46,7 +46,9 @@ fn now(k: &Link) -> String {
         o + &format!("<details><summary>{}</summary>{}</details></div>", l("外す", "Remove"), button("no", &id, "", l("この相手との接続を切る", "Disconnect this person")))
     }).collect(); v.sort(); v.concat()
 }
-pub fn page(k: &Link) -> String { let b = asking(k) + &now(k); let mut h = std::hash::DefaultHasher::new(); { use std::hash::Hash; b.hash(&mut h) } let h = { use std::hash::Hasher; h.finish() }; format!("<div id=who hx-get='/who?h={h:x}' hx-trigger='every 1s' hx-target=this hx-swap=outerHTML>{}</div>", if b.is_empty() { format!("<p>{}</p>", l("まだ誰ともつながっていません", "Not connected to anyone yet")) } else { b }) }
+/// 知り合いの記録を読めないか、書けないとき
+fn stuck(k: &Link) -> String { match k.app().friends.lock().unwrap().stuck() { (true, _) => note(l("知り合いの記録を、まだ読めません。ほかのソフトが使っているのかもしれません。記録は消えていません。読めるまでは、前に会った人も「はじめて」と出ます。", "The record of people you have met cannot be read yet. Another program may be using it. Nothing has been deleted. Until it can be read, people you have met also appear as new.")), (_, true) => note(l("知り合いの記録を保存できていません。やり直しています。この表示が消えるまで、アプリを閉じないでください。", "The record of people you have met has not been saved. Trying again. Please keep the app open until this message goes away.")), _ => String::new() } }
+pub fn page(k: &Link) -> String { let b = stuck(k) + &asking(k) + &now(k); let mut h = std::hash::DefaultHasher::new(); { use std::hash::Hash; b.hash(&mut h) } let h = { use std::hash::Hasher; h.finish() }; format!("<div id=who hx-get='/who?h={h:x}' hx-trigger='every 1s' hx-target=this hx-swap=outerHTML>{}</div>", if b.is_empty() { format!("<p>{}</p>", l("まだ誰ともつながっていません", "Not connected to anyone yet")) } else { b }) }
 pub async fn get(State((_, k)): S, Query(v): Query<HashMap<String, String>>) -> Response { let t = page(&k); if v.get("h").is_some_and(|h| t.contains(&format!("h={h}'"))) { StatusCode::NO_CONTENT.into_response() } else { Html(t).into_response() } }
 #[derive(Deserialize)] pub struct Do { op: String, id: String, #[serde(default)] old: String }
 pub async fn act(State((_, k)): S, Form(f): Form<Do>) -> Html<String> {

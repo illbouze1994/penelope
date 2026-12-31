@@ -66,17 +66,27 @@ fn plain(n: &str) -> String { n.split_whitespace().collect::<String>().to_lowerc
 fn good(w: &Word) -> bool { [&w.e, &w.j].iter().all(|s| !s.trim().is_empty() && s.chars().count() <= 60 && !s.chars().any(|c| c.is_control() || "=<>".contains(c))) }
 
 /// 知り合い全員
-#[derive(Default)] pub struct People { file: PathBuf, pub list: Vec<Friend>, /** このアプリを開いた時刻。これより前からの知り合いなら「前と同じ」 */ open: u64 }
+#[derive(Default)] pub struct People { file: PathBuf, pub list: Vec<Friend>, /** このアプリを開いた時刻。これより前からの知り合いなら「前と同じ」 */ open: u64, /** 前の記録をまだ読めていない。読めるまでは、上に書かない */ blind: bool, /** 書けずに残っている変更がある */ late: bool }
 impl People {
+    /// Windowsでは、ほかのソフトがファイルをつかんでいる間、読むことも置き換えることもできない。少し待って、やり直す
     pub fn load(dir: &Path) -> Self {
-        let file = dir.join(FILE); let list = match std::fs::read(&file) { Ok(b) => serde_json::from_slice(&b).unwrap_or_else(|e| { eprintln!("知り合いの記録を読めないので、別の名前で残します: {e}"); let _ = std::fs::rename(&file, dir.join(format!("知り合い_{}.json", now()))); vec![] }), Err(_) => vec![] };
-        Self { file, list, open: now() / 1_000_000 }
+        let mut p = Self { file: dir.join(FILE), open: now() / 1_000_000, blind: true, ..Default::default() }; for i in 0..5 { if i > 0 { std::thread::sleep(std::time::Duration::from_millis(200)) } if p.look() { break } } p
+    }
+    /// 前の記録を読み、いまの分の前に足す。無いのか、読めないのかを分ける。読めないのを「いない」とみなすと、次に書くときに消してしまう
+    fn look(&mut self) -> bool {
+        let old: Vec<Friend> = match std::fs::read(&self.file) { Err(e) if e.kind() == std::io::ErrorKind::NotFound => vec![], Err(e) => { eprintln!("知り合いの記録をまだ読めません: {e}"); return false }
+            Ok(b) => match serde_json::from_slice(&b) { Ok(v) => v, Err(e) => { eprintln!("知り合いの記録が壊れているので、別の名前で残します: {e}"); if let Err(e) = std::fs::rename(&self.file, self.file.with_file_name(format!("知り合い_{}.json", now()))) { eprintln!("別の名前にできません: {e}"); return false } vec![] } } };
+        self.list.splice(0..0, old); self.blind = false; true
     }
     /// 印は鍵と同じなので、ほかの利用者には読めない形で書く
-    fn save(&self) {
-        if self.file.as_os_str().is_empty() { return } let q = self.file.with_extension("tmp"); let r = (|| -> std::io::Result<()> { use std::io::Write; let _ = std::fs::remove_file(&q); let mut o = std::fs::OpenOptions::new(); o.write(true).create_new(true); #[cfg(unix)] { use std::os::unix::fs::OpenOptionsExt; o.mode(0o600); } let mut f = o.open(&q)?; f.write_all(&serde_json::to_vec_pretty(&self.list)?)?; f.sync_all()?; drop(f); std::fs::rename(&q, &self.file) })();
-        if let Err(e) = r { eprintln!("知り合いの記録を書けません: {e}") }
+    fn save(&mut self) {
+        if self.file.as_os_str().is_empty() { return } self.late = true; if self.blind && !self.look() { return } let q = self.file.with_extension("tmp"); let put = || -> std::io::Result<()> { use std::io::Write; let _ = std::fs::remove_file(&q); let mut o = std::fs::OpenOptions::new(); o.write(true).create_new(true); #[cfg(unix)] { use std::os::unix::fs::OpenOptionsExt; o.mode(0o600); } let mut f = o.open(&q)?; f.write_all(&serde_json::to_vec_pretty(&self.list)?)?; f.sync_all()?; drop(f); std::fs::rename(&q, &self.file) };
+        match put() { Ok(()) => self.late = false, Err(e) => eprintln!("知り合いの記録を書けません。あとでやり直します: {e}") }
     }
+    /// 読めなかった記録と、書けなかった変更を、やり直す。1秒ごとと、アプリを終えるときに呼ぶ
+    pub fn again(&mut self) { if self.late { self.save() } else if self.blind { self.look(); } }
+    /// 記録を読めないか、書けないままか
+    pub fn stuck(&self) -> (bool, bool) { (self.blind, self.late) }
     pub fn get(&self, id: &str) -> Option<&Friend> { self.list.iter().find(|f| f.id == id) }
     fn at(&mut self, id: &str) -> Option<&mut Friend> { self.list.iter_mut().find(|f| f.id == id) }
     /// 前の回からの知り合いか
@@ -195,6 +205,22 @@ mod tests {
         let d = std::env::temp_dir().join(format!("pp{}", std::process::id())); std::fs::create_dir_all(&d).unwrap(); let mut a = People::load(&d); let f = a.bond(&fresh(), "Ben", "B"); a.merge(&f, &[w("a", "あ", 1)]); let b = People::load(&d); assert_eq!(b.get(&f).unwrap().words, a.get(&f).unwrap().words);
         #[cfg(unix)] { use std::os::unix::fs::PermissionsExt; assert_eq!(std::fs::metadata(d.join(FILE)).unwrap().permissions().mode() & 0o777, 0o600) }
         std::fs::write(d.join(FILE), "{壊れた").unwrap(); assert!(People::load(&d).list.is_empty()); assert_eq!(std::fs::read_dir(&d).unwrap().count(), 1, "壊れた記録も消さずに残す"); let _ = std::fs::remove_dir_all(&d);
+    }
+    /// ほかのソフトがファイルをつかんでいる間の代わりに、同じ名前のフォルダを置いて、読めず、書けないようにする
+    #[test] fn a_locked_file_is_not_overwritten() {
+        let d = std::env::temp_dir().join(format!("pl{}", std::process::id())); let _ = std::fs::remove_dir_all(&d); std::fs::create_dir_all(&d).unwrap(); let (f, away) = (d.join(FILE), d.join("away")); let mut a = People::load(&d); assert_eq!(a.stuck(), (false, false)); let ben = a.bond(&fresh(), "Ben", "B"); a.merge(&ben, &[w("a", "あ", 1)]);
+        let block = || { std::fs::create_dir(&f).unwrap(); std::fs::write(f.join("x"), "").unwrap() };
+        // 開くときに読めない。その間に会った人がいても、前の記録の上には書かず、読めるようになったら合わせる
+        std::fs::rename(&f, &away).unwrap(); block(); let mut b = People::load(&d); assert!(b.stuck().0); let carol = b.bond(&fresh(), "Carol", "C"); assert_eq!(b.stuck(), (true, true)); assert!(f.is_dir()); b.again(); assert_eq!(b.stuck(), (true, true));
+        std::fs::remove_dir_all(&f).unwrap(); std::fs::rename(&away, &f).unwrap(); b.again(); assert_eq!(b.stuck(), (false, false)); let c = People::load(&d); assert_eq!(c.list.len(), 2); assert_eq!(c.get(&ben).unwrap().words.len(), 1); assert!(c.get(&carol).is_some());
+        // 書けない。変更は手元に残り、書けるようになったら書く
+        std::fs::remove_file(&f).unwrap(); block(); b.merge(&carol, &[w("b", "い", 1)]); assert_eq!(b.stuck(), (false, true)); std::fs::remove_dir_all(&f).unwrap(); b.again(); assert_eq!(b.stuck(), (false, false)); assert_eq!(People::load(&d).get(&carol).unwrap().words.len(), 1); let _ = std::fs::remove_dir_all(&d);
+    }
+    /// Windowsで、ほかのソフトが本当にファイルをつかんでいる間。0 は読むことも、1 は置き換えることもできない
+    #[cfg(windows)] #[test] fn a_file_held_by_another_program_is_not_overwritten() {
+        use std::os::windows::fs::OpenOptionsExt; let d = std::env::temp_dir().join(format!("pw{}", std::process::id())); let _ = std::fs::remove_dir_all(&d); std::fs::create_dir_all(&d).unwrap(); let f = d.join(FILE); let hold = |n| std::fs::OpenOptions::new().read(true).share_mode(n).open(&f).unwrap(); let mut a = People::load(&d); let ben = a.bond(&fresh(), "Ben", "B"); a.merge(&ben, &[w("a", "あ", 1)]);
+        let h = hold(0); assert_eq!(std::fs::read(&f).unwrap_err().raw_os_error(), Some(32)); let mut b = People::load(&d); assert!(b.stuck().0); let carol = b.bond(&fresh(), "Carol", "C"); assert_eq!(b.stuck(), (true, true)); drop(h); b.again(); assert_eq!(b.stuck(), (false, false)); assert_eq!(People::load(&d).list.len(), 2);
+        let h = hold(1); b.merge(&carol, &[w("b", "い", 1)]); assert_eq!(b.stuck(), (false, true)); assert!(People::load(&d).get(&carol).unwrap().words.is_empty()); drop(h); b.again(); assert_eq!(b.stuck(), (false, false)); let c = People::load(&d); assert_eq!((c.get(&ben).unwrap().words.len(), c.get(&carol).unwrap().words.len()), (1, 1)); let _ = std::fs::remove_dir_all(&d);
     }
     /// 送り合いが落ち着くまで進める
     fn run(a: &mut Match, b: &mut Match) { for _ in 0..4 { let (x, y) = (a.say(), b.say()); a.hear(&y, "A", "B"); b.hear(&x, "B", "A") } }
