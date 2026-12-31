@@ -100,3 +100,8 @@ Translation uses PLaMo 3 Translate; speech recognition uses Haas-ja, Parakeet TD
 The source code of Penelope is under the [Apache License 2.0](LICENSE). It does not cover the data above, the unpublished rules or the models. See [NOTICE](NOTICE).
 
 Product number: ILBZ-0001
+
+## Special Thanks
+
+- Hiroki Fujihashi
+- Takashi Akaniwa

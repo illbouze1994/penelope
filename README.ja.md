@@ -100,3 +100,8 @@ Built with PLaMo
 Penelope のソースは [Apache License 2.0](LICENSE) です。上のデータ、公開していない規則、モデルには及びません。くわしくは [NOTICE](NOTICE) にあります。
 
 製品番号: ILBZ-0001
+
+## Special Thanks
+
+- Hiroki Fujihashi
+- Takashi Akaniwa
