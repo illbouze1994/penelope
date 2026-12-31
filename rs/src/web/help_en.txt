@@ -38,7 +38,7 @@ First check that you can copy text out of the PDF and paste it correctly. PDFs w
 
 ■ Connect to the others
 On the "Connect" page, copy your invitation code and send it. The other person pastes it into their app and presses "Join".
-Give the other person this whole folder, but leave out "data" (your settings and records) and "kai" (your materials and dictionaries).
+To give the app to someone, send the original zip.
 People you have connected to before reconnect automatically. To use Penelope with a different group, open "Starting a different group" at the bottom of "Connect" and get a new code. If even one person in the new group is still connected to your earlier contacts, you will be connected to them again through that person, so everyone in the new group should get a new code before connecting.
 If Windows asks to allow network access, allow it.
 When someone joins with your code for the first time, "... wants to join" appears at the top. Press "Let in" if you know them, or "Refuse" if you do not. Until you press it, nothing you say and none of your topic reaches them.
@@ -69,6 +69,11 @@ To choose the colours of names, translations and original words yourself, open "
 ■ Choose the models
 Penelope picks the recommended speech and translation models for the language you speak. To change them, open "Choose the models" in Settings.
 Before downloading a model, Penelope checks the publisher's security scan, version and checksum. Files reported as dangerous or possibly altered are not downloaded.
+
+■ Where settings and records are kept
+Type %LOCALAPPDATA%\Penelope in the File Explorer address bar to open the folder.
+"data" holds your settings and conversations, "kai" holds your materials and dictionaries. Both stay on this computer only, and remain after you delete the app folder.
+In 1.0.0 they were inside the app folder. If you copy the new version over it, they are moved the first time you open the app. If the app is on another drive they are copied, so the earlier ones remain. Once everything works, you can delete "data" and "kai" from the app folder.
 
 ■ Change the language
 The app starts in Japanese on a Japanese computer and in English otherwise. Switch under "Display language" in Settings, and your choice is kept. This does not affect how subtitles are translated.

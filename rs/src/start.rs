@@ -87,6 +87,28 @@ pub fn undo(dir: &Path) { let f = dir.join("trying"); let Ok(t) = std::fs::read_
 pub static BACK: Mutex<String> = Mutex::new(String::new());
 /// もう開いていないか。このフォルダの印を取れたら、終わるまで持っておく。開き直したときは、前の自分が終わるまで少し待つ
 pub fn alone(dir: &Path) -> Result<Option<std::fs::File>> { let f = std::fs::File::create(dir.join("lock"))?; for i in 0..if std::env::var_os("DOKUSHOKAI_AGAIN").is_some() { 40 } else { 1 } { if i > 0 { std::thread::sleep(std::time::Duration::from_millis(250)) } if f.try_lock().is_ok() { return Ok(Some(f)) } } Ok(None) }
+/// 1.0.0 がアプリのフォルダに置いていた設定、記録、資料を、新しい場所へ移す。新しい場所にもうあるものには触らない。
+/// 移せないまま始めると、空の記録ができて、次からは引き継げなくなる。なので、だめなら始めない
+#[cfg(any(windows, test))] pub fn inherit(old: &Path, new: &Path) -> Result<()> { use anyhow::Context;
+    let left: Vec<&str> = ["kai", "data"].into_iter().filter(|d| old != new && old.join(d).is_dir() && !new.join(d).exists()).collect(); if left.is_empty() { return Ok(()) }
+    let cant = || dokusho::l("前の設定と記録を引き継げませんでした。前の記録は消えていません。ほかのソフトが使っているかもしれないので、少し待って開き直してください", "Could not bring over your earlier settings and records. They have not been deleted. Another program may be using them, so wait a moment and open the app again");
+    if left.contains(&"data") { match alone(&old.join("data")).with_context(cant)? { Some(f) => drop(f), None => anyhow::bail!("{}", dokusho::l("前の版の Penelope が開いています。閉じてから、開き直してください", "The earlier version of Penelope is still open. Close it, then open the app again")) } }
+    std::fs::create_dir_all(new).with_context(cant)?; for d in left {
+        let (a, b, t) = (old.join(d), new.join(d), new.join(format!("{d}.part"))); if std::fs::rename(&a, &b).is_ok() { continue }
+        // 別のドライブにあるか、だれかが使っている。写し終えてから名前を付け、前のものは残す
+        if t.exists() { std::fs::remove_dir_all(&t).with_context(cant)? } copy(&a, &t).with_context(cant)?; std::fs::rename(&t, &b).with_context(cant)?; eprintln!("{d} は写しました。前のものは残っています: {}", a.display())
+    } Ok(())
+}
+/// フォルダの中身を写す。画面の部品の控えと、起動の印は要らない
+#[cfg(any(windows, test))] fn copy(a: &Path, b: &Path) -> std::io::Result<()> { std::fs::create_dir_all(b)?; for e in std::fs::read_dir(a)? { let e = e?; let n = e.file_name(); if n == "webview" || n == "lock" { continue } if e.file_type()?.is_dir() { copy(&e.path(), &b.join(&n))? } else { std::fs::copy(e.path(), b.join(&n))?; } } Ok(()) }
+#[test] fn inherits() {
+    let d = std::env::temp_dir().join(format!("pi{}", std::process::id())); let _ = std::fs::remove_dir_all(&d); let (old, new) = (d.join("app"), d.join("home")); let put = |p: std::path::PathBuf, t: &str| { std::fs::create_dir_all(p.parent().unwrap()).unwrap(); std::fs::write(p, t).unwrap() }; let read = |p: &str| std::fs::read_to_string(new.join(p)).unwrap_or_default();
+    inherit(&old, &new).unwrap(); assert!(!new.exists(), "はじめての人には何もしない"); put(old.join("data/key"), "K"); put(old.join("data/xliff/a"), "A"); put(old.join("kai/pdf/b"), "B");
+    let f = alone(&old.join("data")).unwrap().unwrap(); assert!(inherit(&old, &new).is_err(), "前の版が開いている"); assert!(!new.join("data").exists() && !new.join("kai").exists()); drop(f);
+    inherit(&old, &new).unwrap(); assert_eq!((read("data/key"), read("data/xliff/a"), read("kai/pdf/b")), ("K".into(), "A".into(), "B".into())); assert!(!old.join("data").exists() && !old.join("kai").exists());
+    put(old.join("data/key"), "OLD"); inherit(&old, &new).unwrap(); assert_eq!(read("data/key"), "K", "いまの記録には触らない");
+    put(d.join("x/webview/c"), ""); put(d.join("x/xliff/a"), "A"); copy(&d.join("x"), &d.join("y")).unwrap(); assert!(d.join("y/xliff/a").exists() && !d.join("y/webview").exists()); let _ = std::fs::remove_dir_all(&d);
+}
 /// 開き直せなかった。画面で知らせる
 pub static STUCK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// 頼んだ open が、開けずに終わっていないか。open は開くとすぐ終わるので、終わらなければ開けたとみなす

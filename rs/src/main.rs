@@ -12,17 +12,21 @@ pub fn fast(h: *mut std::ffi::c_void) {
 }
 /// Mac の .app の中から動いているときの、その .app の場所
 pub fn bundle(e: &std::path::Path) -> Option<PathBuf> { let b = e.parent()?.parent()?.parent()?; (cfg!(target_os = "macos") && b.extension().is_some_and(|x| x == "app")).then(|| b.into()) }
-/// 設定、記録、取り込んだ資料を置く場所。Mac の .app の中や、Linux でパッケージから入れた場所には書き込めないので、決まった場所に置く
+/// 設定、記録、取り込んだ資料を置く場所。Windows では利用者ごとの場所にする。アプリのフォルダに置くと、人に渡したり、同期のソフトに見られたりする。Mac の .app の中や、Linux でパッケージから入れた場所には書き込めないので、決まった場所に置く
 #[cfg(all(target_os = "linux", app))]
 pub fn home() -> PathBuf { let full = |k: &str| std::env::var_os(k).map(PathBuf::from).filter(|p| p.is_absolute()); full("XDG_DATA_HOME").or_else(|| full("HOME").map(|h| h.join(".local/share"))).unwrap_or_else(|| std::env::current_exe().unwrap().parent().unwrap().into()).join("penelope") }
-#[cfg(not(all(target_os = "linux", app)))]
+#[cfg(windows)]
+pub fn home() -> PathBuf { std::env::var_os("LOCALAPPDATA").map(PathBuf::from).filter(|p| p.is_absolute()).map_or_else(own, |p| p.join("Penelope")) }
+#[cfg(not(any(windows, all(target_os = "linux", app))))]
 pub fn home() -> PathBuf { let e = std::env::current_exe().unwrap(); match (bundle(&e), std::env::var_os("HOME")) { (Some(_), Some(h)) => PathBuf::from(h).join("Library/Application Support/Penelope"), _ => e.parent().unwrap().into() } }
+/// 部品と、動きの記録（log.txt）を置く場所。Windows ではアプリのフォルダのまま。大きな部品を取り直さずに済む
+pub fn own() -> PathBuf { if cfg!(windows) { std::env::current_exe().unwrap().parent().unwrap().into() } else { home() } }
 /// 声の処理に使う芯の数。Mac では速い芯だけを数える
 fn quick(n: i32) -> i32 { #[cfg(target_os = "macos")] { unsafe extern "C" { fn sysctlbyname(k: *const std::ffi::c_char, o: *mut i32, n: *mut usize, p: *const u8, m: usize) -> i32; } let (mut v, mut z) = (0i32, 4usize); if unsafe { sysctlbyname(c"hw.perflevel0.physicalcpu".as_ptr(), &mut v, &mut z, std::ptr::null(), 0) } == 0 && v > 0 { return v.clamp(4.min(n), 8) } } (n / 2).clamp(4.min(n), 8) }
 /// うまく動かないときに見る記録。起動の様子と時間と失敗だけを書き、話した内容は書かない
 #[cfg(app)]
 fn log() {
-    let d = home(); let _ = std::fs::create_dir_all(&d); let f = d.join("log.txt"); if std::fs::metadata(&f).is_ok_and(|m| m.len() > 300_000) { let _ = std::fs::rename(&f, d.join("log_old.txt")); } // 前の回の続きに書き足し、長くなったら1つ前へ送る
+    let d = own(); let _ = std::fs::create_dir_all(&d); let f = d.join("log.txt"); if std::fs::metadata(&f).is_ok_and(|m| m.len() > 300_000) { let _ = std::fs::rename(&f, d.join("log_old.txt")); } // 前の回の続きに書き足し、長くなったら1つ前へ送る
     let Ok(f) = std::fs::OpenOptions::new().create(true).append(true).open(&f) else { return };
     #[cfg(windows)] {
         use std::os::windows::{io::IntoRawHandle, process::CommandExt}; #[link(name = "kernel32")] unsafe extern "system" { fn SetStdHandle(n: u32, h: *mut std::ffi::c_void) -> i32; } unsafe { SetStdHandle(-12i32 as u32, f.into_raw_handle()); }
@@ -43,7 +47,7 @@ fn log() {
 /// ふつうに開いたら自分の窓を出す。--port などを付けたときは、窓を出さずに動く
 fn main() {
     let easy = std::env::args().len() == 1;
-    #[cfg(app)] if easy { log() }
+    #[cfg(app)] if easy { log(); #[cfg(windows)] if let Err(e) = start::inherit(&own(), &home()) { eprintln!("{e:#}"); win::alert(&format!("{e:#}")); std::process::exit(1) } }
     #[cfg(app)] {
         win::job(); if easy {
             let dir = home().join("data"); start::tongue(&dir); let (tx, rx) = std::sync::mpsc::channel(); let (t2, d2) = (tx.clone(), dir.clone());
@@ -92,7 +96,7 @@ fn go(up: impl FnOnce(std::sync::Arc<start::Door>)) -> Result<()> {
     let mut door = None; let easy = o.is_empty();
     if easy {
         let dir = home.join("data"); let cant = || l("このフォルダに書き込めません。デスクトップなどに移してください", "Cannot write to this folder. Please move it to the desktop, for example"); std::fs::create_dir_all(&dir).with_context(cant)?;
-        match start::alone(&dir).with_context(cant)? { Some(f) => std::mem::forget(f), None => { eprintln!("もう開いているので、その窓を前に出して終わります"); #[cfg(app)] win::front(); return Ok(()) } } start::undo(&dir); let m = fetch::place(&here, &home); model::tidy_up(&m); let d = start::Door::open(&dir, m.clone())?; up(d.clone()); let mut s = d.wait()?;
+        match start::alone(&dir).with_context(cant)? { Some(f) => std::mem::forget(f), None => { eprintln!("もう開いているので、その窓を前に出して終わります"); #[cfg(app)] win::front(); return Ok(()) } } start::undo(&dir); let m = fetch::place(&here, &own()); model::tidy_up(&m); let d = start::Door::open(&dir, m.clone())?; up(d.clone()); let mut s = d.wait()?;
         while let Err(e) = fetch::get(&here.join("models"), &m, &s) { eprintln!("{e:#}"); s = d.retry(&format!("{e:#}"))? } // 取れなかったときは、設定の画面に戻って、言葉を戻すか、やり直せるようにする
         door = Some(d); let mut p = |k: &str, v: String| { o.insert(k.into(), v); };
         if std::env::var_os("PENELOPE_NO_MIC").is_some() { p("test", "1".into()) } // 窓を、マイクを開かずに確かめるとき
@@ -124,8 +128,8 @@ fn go(up: impl FnOnce(std::sync::Arc<start::Door>)) -> Result<()> {
     let a = app.clone(); std::thread::spawn(move || if let Err(e) = a.listen(rx) { eprintln!("声の区切りが止まりました: {e:#}") });
     eprintln!("部品の準備 {}ms", t0.elapsed().as_millis()); #[cfg(mic)] if file.is_none() && !o.contains_key("test") { let (a, m) = (app.clone(), o.get("mic").cloned()); std::thread::spawn(move || ear::hold(m, a)); }
     if let Some(f) = file { let a = app.clone(); std::thread::spawn(move || { for p in f.split(';') { match ear::file(std::path::Path::new(p)).map(|mut x| { x.truncate(limit * 16000); x }) { Ok(x) => { println!("聞いています: {p}（{}秒）", x.len() / 16000); a.play(&x) } Err(e) => eprintln!("{p}: {e:#}") } } println!("聞き取りが終わりました。/check で確かめられます。") }); }
-    app.log.lock().unwrap().every = get("cut", "1800").parse()?; #[cfg(app)] { let a = app.clone(); win::end(move || a.save()) }
-    { let a = app.clone(); std::thread::spawn(move || { let mut n = 0u32; loop { std::thread::sleep(std::time::Duration::from_millis(200)); a.tick(); n += 1; if n % 5 == 0 && (n % 50 == 0 || a.old()) { a.save() } } }); }
+    app.log.lock().unwrap().every = get("cut", "1800").parse()?; #[cfg(app)] { let a = app.clone(); win::end(move || { a.friends.lock().unwrap_or_else(|e| e.into_inner()).again(); a.save() }) }
+    { let a = app.clone(); std::thread::spawn(move || { let mut n = 0u32; loop { std::thread::sleep(std::time::Duration::from_millis(200)); a.tick(); n += 1; if n % 5 == 0 { a.friends.lock().unwrap().again() } if n % 5 == 0 && (n % 50 == 0 || a.old()) { a.save() } } }); }
     if let Some(s) = shelf.clone() { let a = app.clone(); std::thread::spawn(move || { let Ok(c) = dokusho::db::open(&s.dir) else { return }; let (mut r, mut on, mut had, mut last) = (dokusho::db::rev(&c), a.tongues(), names::Gift::default(), Instant::now()); a.call(called(&s, &had)); let hold = || a.hold(s.topic().unwrap_or_default(), s.deck(90).unwrap_or_default()); hold(); loop { std::thread::sleep(std::time::Duration::from_secs(1)); let n = dokusho::db::rev(&c); let mut t = on.clone(); t.extend(a.tongues()); 
             // 相手から届いた題材や、会話に出た語は、少しためてからまとめて入れる
             let g = a.gifts(); if n != r || t != on || g != had && last.elapsed().as_secs() >= 10 { if n != r { hold() } match rules(&s, &t, &g) { Ok(k) => { a.call(called(&s, &g)); let kana = |v: &[names::Pair]| v.iter().map(|p| p.1.as_str()).filter(|w| kisoku::re::has("^[ァ-ヶー・]{4,}$", w)).map(|w| format!("{w}={w}")).collect::<Vec<_>>(); let mut w = kana(&g.words); for x in names::mix(&[&words(&k, Some(&s), names), &kana(&g.deck)], names) { if !w.contains(&x) { w.push(x) } } w.truncate(names.max(1)); a.learn(k, about(&s, &g.topic), w); r = n; on = t; had = g; last = Instant::now() } Err(e) => eprintln!("用語表を読み直せません: {e:#}") } } } }); }

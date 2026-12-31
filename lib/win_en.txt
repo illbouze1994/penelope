@@ -17,7 +17,7 @@ You need: Windows 11 or Windows 10 (64-bit), at least 8 GB of memory and 3 GB of
    This is Windows Firewall. It appears because Penelope connects directly to the other person's app. If your work or school PC does not let you allow it, or you click Cancel, connecting may be harder.
 
 ■ Updating to a newer version
-Close the app and copy the contents of the new "Penelope" folder over the old one. Your settings, materials and downloaded parts are kept.
+Close the app and copy the contents of the new "Penelope" folder over the old one. Your settings, materials and downloaded parts are kept. Settings and materials from 1.0.0 are moved to your own user folder (%LOCALAPPDATA%\Penelope) the first time you open the app.
 
 ■ What to try
 - Does the window open?
@@ -32,16 +32,16 @@ Dictionary PDFs must be horizontal, in two columns, with headwords indented by o
 
 ■ If something goes wrong
 Take a photo of the message on the screen and send it with log.txt from the "Penelope" folder. It only contains your Windows version, how the app started and closed, and errors, not what you said.
-Please do not send "data" or "kai". They hold your conversations and the materials and dictionaries you added.
+Please do not send "data" or "kai" from %LOCALAPPDATA%\Penelope. They hold your conversations and the materials and dictionaries you added.
 If your voice is not heard, open Windows Settings > Privacy & security > Microphone and turn on "Let desktop apps access your microphone".
 
 ■ Good to know
 - Your voice and subtitles are never sent anywhere for translation. Translation happens on this PC.
 - Subtitle text, the titles of your topic materials, and terms and names taken from them are sent, encrypted, only to the people you connect to. You can turn off sharing titles and terms on the "Connect" page. The text of the materials is not sent.
-- To pass the app on, give the original zip. After use, the folder holds your conversations and materials.
+- To pass the app on, give the original zip.
 - Your name and voice are not sent when the parts are downloaded.
 - A web page is fetched only when you add its address to "Materials".
-- To remove it, move the "Penelope" folder to the Recycle Bin.
+- To remove it, move the "Penelope" folder to the Recycle Bin. To remove your settings, conversations and materials too, type %LOCALAPPDATA% in the File Explorer address bar and delete the "Penelope" folder there.
 
 Translation: Built with PLaMo
 Product number: ILBZ-0001
