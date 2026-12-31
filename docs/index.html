@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Penelope（ペネロペ）</title>
+<meta name="description" content="違う言葉で話す人どうしが、そのまま話し続けるための、ローカル相互翻訳アプリ。間違いかもしれないことも含めて、まず爆速で見せます。">
+<link rel="canonical" href="https://illbouze1994.github.io/penelope/">
+<link rel="alternate" hreflang="ja" href="https://illbouze1994.github.io/penelope/">
+<link rel="alternate" hreflang="en" href="https://illbouze1994.github.io/penelope/en/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Penelope（ペネロペ）">
+<meta property="og:description" content="違う言葉で話す人どうしが、そのまま話し続けるための、ローカル相互翻訳アプリ。間違いかもしれないことも含めて、まず爆速で見せます。">
+<meta property="og:url" content="https://illbouze1994.github.io/penelope/">
+<meta property="og:image" content="https://illbouze1994.github.io/penelope/site/card-ja.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#ffde2e">
+<link rel="icon" href="site/icon.png">
+<link rel="preload" href="site/seed-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site/site.css">
+</head>
+<body>
+<header class="top">
+  <nav><img src="images/logo-black.svg" alt="Penelope" width="230" height="75"><span><a href="en/" lang="en">English</a><a href="https://github.com/illbouze1994/penelope">GitHub</a></span></nav>
+  <h1><i><span class="dot">正しい</span>訳を、</i><br><i>待たない。</i></h1>
+  <div class="lead"><p>Penelopeは、違う言葉で話す人どうしが、そのまま話し続けるためのローカル相互翻訳アプリです。間違いかもしれないことも含めて、まず爆速で見せます。あとの調整は、人と人の素早いやり取りにまかせます。</p><a class="get" href="https://github.com/illbouze1994/penelope/releases/latest">ダウンロード</a></div>
+</header>
+<main>
+<section class="film">
+  <figure>
+    <video controls muted loop playsinline preload="metadata" width="1920" height="1350" aria-label="日本語で話すAoiと英語で話すBenの会話。hakeがhateと聞こえて点線が付き、Benが言い直し、Aoiが聞き返して話が通じる">
+      <source src="site/conversation-narrow.mp4" type="video/mp4" media="(max-width:600px)">
+      <source src="site/conversation.mp4" type="video/mp4">
+    </video>
+    <figcaption><b>早送りなし。<i>話し終わりから</i><i>最初の訳まで、</i><i>0.8〜1.2秒。</i></b><span>魚の「hake」が「hate」と聞こえ、「憎しみ合いましょう」と出ます。点線は、聞き取りに自信がない語の印です。Benがすぐ言い直し、Aoiが聞き返して、話は通じます。声は合成音声で、聞き違いが起きやすい言葉を選びました。公開前のLinux版を2つ、1台で動かして録っています。</span></figcaption>
+  </figure>
+</section>
+<section class="core">
+  <ol><li>リアルタイムで<i>ニュアンスを</i><i>訳そうとしない。</i></li><li>コンテクストを<i>確定させ、</i><i>更新させていく。</i></li><li>そのうえで、<i>爆速で翻訳する。</i></li></ol>
+  <p>おかしいと思ったら聞き返し、伝わらなければ別の言い方をすればいい。人がふだんの会話でしていることを、違う言葉のあいだでも自然に続けられるように支えます。</p>
+</section>
+<section class="what">
+  <div><h2>声は、PCの中だけ</h2>聞き取りも翻訳も、自分のPCの中でします。GPUも、翻訳サービスの契約も要りません。相手に送るのは、文字と訳、名前や用語などです。声は送りません。</div>
+  <div><h2>手元の資料が文脈になる</h2>本、論文、会議の資料、自分の用語集を入れると、出てくる人名や用語を聞き取りと訳に使います。つながった人どうしで、用語を分け合えます。</div>
+  <div><h2>自分の言葉で話し、読む</h2>話せるのは19、読めるのは53の言葉です。日本語と英語のほかは試験中です。相手とは合言葉でつながります。</div>
+  <div><h2>通話や配信に重ねる</h2>発言と訳だけの窓を出して、OBSなどでMeetやDiscord、配信の映像に重ねられます。会話の記録は自分のPCに残ります。</div>
+</section>
+<section class="note">
+  <div><h2>意味の誤り: 300発言のうち20（6.7%）</h2>日本語と英語の会話122本（<a href="https://github.com/tsuruoka-lab/BSD">Business Scene Dialogue</a>）から無作為に選んだ300発言（日→英150、英→日150）の、最初に出る訳。直前の2発言を文脈に使いました。</div>
+  <div><h2>誤訳のあと、別の言い方で通じた: 60回のうち54（90%）</h2>上の20発言を、3通りずつ言い換えて訳した結果。言い換えは誤訳を見たうえでAIが書いたので、実際の会話ではこれより低くなるかもしれません。</div>
+  <div><h2>測った条件</h2>どちらも公開前の0.9.9での結果です。声は使わず、文字は正しく聞き取れたものとしたので、聞き取りの誤りは入っていません。正誤はAIが判定し、人は確かめていません。</div>
+</section>
+</main>
+<div class="end">
+  <p class="big">話は、続く。</p>
+  <a class="get" href="https://github.com/illbouze1994/penelope/releases/latest">ダウンロード</a>
+  <p>Windows 10 / 11（64ビット、AVX2）、Mac（Apple Silicon、macOS 14.2以上）、Linux（試験中）。メモリは8GB以上。まだ署名が付いていないので、WindowsとMacでは、はじめて開くときに警告が出ます。Mac版は試験が少なく、本物のマイクでの会話は試していません。</p>
+  <footer><span>ILBZ-0001</span><span>Built with PLaMo</span><a href="https://github.com/illbouze1994/penelope/blob/main/README.ja.md">使い方</a><a href="https://github.com/illbouze1994/penelope/blob/main/LICENSE">Apache License 2.0</a><a href="https://github.com/sponsors/illbouze1994">開発を応援</a></footer>
+</div>
+<script>
+// 動きを減らす設定の人には自動で再生せず、点線の出ている場面で止めておく
+{const v=document.querySelector('video');if(matchMedia('(prefers-reduced-motion:reduce)').matches)v.currentTime=9;else v.play().catch(()=>{})}
+</script>
+</body>
+</html>
