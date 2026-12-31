@@ -5,7 +5,7 @@ use crate::start::Door;
 use std::{path::Path, sync::{Arc, OnceLock, mpsc::Receiver}};
 use dokusho::l;
 use tao::{dpi::LogicalSize, event::{Event, WindowEvent}, event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy, EventLoopWindowTarget}, window::{Window, WindowBuilder}};
-pub enum Cmd { Over, Fail(String), Front, Quit }
+pub enum Cmd { Over, Fail(String), Front, Quit, /** 窓の中身を描く部品が落ちた。true は字幕の窓 */ Dead(bool) }
 /// 画面の呼び方。Windows では、窓の部品の決まりでこの形になる。どちらも窓の中で受け取り、外へは出ない
 const BASE: &str = if cfg!(windows) { "http://penelope.localhost/" } else { "penelope://localhost/" };
 static TO: OnceLock<EventLoopProxy<Cmd>> = OnceLock::new();
@@ -98,6 +98,7 @@ fn open(ev: &EventLoopWindowTarget<Cmd>, cx: &mut wry::WebContext, page: &Result
     match v { Err(e) if cfg!(windows) && n < 20 && wry::webview_version().is_ok() => { n += 1; eprintln!("窓の中身を作り直します（{n}回目）: {e}"); std::thread::sleep(std::time::Duration::from_millis(500)) } v => break v } };
     // 部品が無いだけなら、英語の元の知らせは記録にだけ残し、入れ方を言う
     if let Err(e) = &v { if cfg!(windows) && wry::webview_version().is_err() { eprintln!("WebView2: {e}"); return Err(anyhow!("{}", l("画面を出すのに要る Microsoft Edge WebView2 が、このPCに入っていません。\n\n次のページの「Evergreen Bootstrapper（ブートストラップ）」を入れてから、もう一度開いてください。無料です。\nhttps://developer.microsoft.com/microsoft-edge/webview2/", "Penelope needs Microsoft Edge WebView2 to show its window, and it is not installed on this PC.\n\nInstall the \"Evergreen Bootstrapper\" from the page below, then open Penelope again. It is free.\nhttps://developer.microsoft.com/microsoft-edge/webview2/"))) } }
+    #[cfg(target_os = "linux")] if let Ok(v) = &v { use {gtk::prelude::*, wry::WebViewExtUnix}; v.webview().connect_local("web-process-terminated", false, move |_| { send(Cmd::Dead(over)); None }); }
     Ok((v.map_err(|e| anyhow!("{e}")).context(l("窓の中身を出せません", "Cannot show the window contents"))?, w))
 }
 /// 画面の用意ができるのを待って窓を開く。できないまま終われば何も出さない
@@ -108,11 +109,13 @@ pub fn run(page: Receiver<Result<Arc<Door>>>, dir: &Path) -> Result<()> {
     // 開き直したときは、前の窓の部品が置き場を手放すまで待つ。この印は、部品が終わると消える
     #[cfg(windows)] { let f = dir.join("webview/EBWebView/lockfile"); let t = std::time::Instant::now(); while f.exists() && t.elapsed().as_secs() < 5 { std::thread::sleep(std::time::Duration::from_millis(100)) } if t.elapsed().as_millis() > 50 { eprintln!("前の窓の部品を待ちました: {}ms", t.elapsed().as_millis()) } }
     let new = || wry::WebContext::new(Some(dir.join("webview"))); let mut cx = [new(), new()]; let (v, w) = open(&ev, &mut cx[0], &p, false)?; let mut sub: Option<(wry::WebView, Window)> = None;
-    let t0 = std::time::Instant::now(); let at = dir.to_path_buf(); // 準備中に閉じただけなら、足したモデルのせいにしない
+    let t0 = std::time::Instant::now(); let at = dir.to_path_buf(); let mut dead: Vec<std::time::Instant> = vec![]; // 準備中に閉じただけなら、足したモデルのせいにしない
     ev.run(move |e, ev, c| { *c = ControlFlow::Wait; let _ = &cx; match e {
         Event::WindowEvent { event: WindowEvent::CloseRequested, window_id, .. } if window_id != w.id() => sub = None,
         Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => { eprintln!("窓が閉じられました"); *c = ControlFlow::Exit }
         Event::UserEvent(Cmd::Front) => { w.set_minimized(false); w.set_focus() }
+        // 描く部品が落ちると、窓は白いまま残る。読み込み直す。1分に5回落ちたら、読み込んでもまた落ちるので、やめる
+        Event::UserEvent(Cmd::Dead(over)) => { dead.retain(|t| t.elapsed().as_secs() < 60); dead.push(std::time::Instant::now()); eprintln!("窓の中身を描く部品が落ちました（{}、1分に{}回目）", if over { "字幕の窓" } else { "窓" }, dead.len()); if dead.len() < 5 && let Some(v) = if over { sub.as_ref().map(|s| &s.0) } else { Some(&v) } && let Err(e) = v.reload() { eprintln!("読み込み直せません: {e}") } }
         Event::UserEvent(Cmd::Quit) => *c = ControlFlow::Exit,
         Event::LoopDestroyed => { crate::start::trying(&at, None); if let Some(f) = END.get() { f() } eprintln!("{} 終わり（窓を出してから{}秒）", crate::log::clock(), t0.elapsed().as_secs()); #[cfg(target_os = "linux")] os::over() } // ⌘Q で終わるときも、ここは必ず通る
         Event::UserEvent(Cmd::Over) => match &sub { Some((_, w)) => { w.set_minimized(false); w.set_focus() } None => match open(ev, &mut cx[1], &p, true) { Ok(o) => sub = Some(o), Err(e) => eprintln!("{e:#}") } },
