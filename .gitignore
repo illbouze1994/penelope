@@ -10,6 +10,7 @@ dist/
 /lib/mac/sdk/
 /lib/mac/cs/
 /lib/mac/haas/
+/lib/linux/haas/
 *.res
 # モデルと配布物 / models and packages
 *.gguf

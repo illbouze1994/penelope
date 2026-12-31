@@ -1,0 +1,72 @@
+■ Start
+Open "Penelope" from your app menu, or type penelope in a terminal, to open the app window.
+The first time, choose your name, your language and your microphone. The language starts as your computer's display language.
+You speak the language you chose, and subtitles appear in it with the original words underneath. To read subtitles in a different language, open "Read subtitles in another language". Languages other than Japanese and English are experimental.
+A bar next to the microphone name at the top shows how much sound is arriving, and the name turns green when it hears you. Quiet voices and voices on only one of the two channels are adjusted automatically. Just speak, and "Subtitles" fills up.
+Closing the window ends the app.
+
+■ If your voice is not picked up
+In your desktop's sound settings (or pavucontrol), check that the right microphone is selected and not muted.
+Entries named "Monitor of ..." in the microphone list are the sound playing on this computer, not a microphone.
+
+■ Use materials
+Drop books, handouts or other files onto "Materials" on the "Materials & dictionaries" page and they are added right away. Add as many as you like.
+You can add PDF, PowerPoint (.pptx), Word (.docx), Excel (.xlsx), CSV, text, HTML and EPUB. For a web page, paste its address and press "Add".
+Ticked items are the topic of the conversation. Penelope uses them to know what you are talking about, so names and terms are heard and translated correctly. You can also search inside them.
+The titles of your topic materials, and terms and names taken from them, also help the people you are connected to. They are updated when you change the topic or when a new term comes up. If your own materials have the same term, yours is used.
+"Shared context" on the "Connect" page shows what is shared, and you can turn sharing off. The text of the materials is never sent. Dictionary translations are sent only for words that come up in the conversation.
+If you add both an original and its translation, choose the original in "Translation of" next to the translated book to see matching passages.
+Subtitles work without any materials.
+You cannot add: files with only images (run text recognition, OCR, first), old .ppt .doc .xls files, pages that need a login, and pages that build their content after opening.
+There is no way to delete an added item yet. Untick it to take it out of the topic.
+
+■ Correct yourself
+If you misspeak, just say it again, for example "No, I mean ...". The earlier line is dimmed and no longer used as context for later translations.
+At first this reaches back up to 3 of your own lines within 25 seconds. You can change this under "Correcting yourself" in "Settings".
+
+■ Words that may be misheard
+Words that Penelope is not sure it heard correctly get a dotted underline. If one of your own words is wrong, just say it again. For now this works only for English with the recommended speech model.
+In English conversations we measured, about 7 in 10 underlined words were really wrong. The underline catches only about a quarter of the misheard words, so a word without one can still be wrong. You can turn this off under "Misheard words" in "Settings".
+
+■ Reviewing earlier translations
+A short line sometimes makes sense only after you hear what comes next. While nobody is speaking, Penelope translates your own lines again, up to 6 lines and 40 seconds back. Only when the meaning changes, it adds the new translation after "Maybe" below the first one, on everyone's screen and in the record.
+It does not catch everything, and the suggestion can be wrong. You can turn this off under "Reviewing translations" in "Settings".
+
+■ Add a dictionary
+No dictionary is included. Drop a dictionary file you own onto "Dictionaries" on the "Materials & dictionaries" page to use it.
+It decides how a word is translated: its Japanese-English pairs are used in the subtitles. You can also look words up. Press "Remove" to take it out at any time.
+A small sample, "哲学の見本辞書.csv", comes with the app. Add it, then look up 志向性.
+You can add tables (CSV or Excel, with column names such as headword, reading, english, description in the first row), Yomitan dictionaries (.zip), Eijiro-style text and dictionary PDFs.
+Dictionary PDFs must be horizontal, in two columns, with headwords indented by one character. If the PDF is split into several files, choose them all at once to make one dictionary.
+First check that you can copy text out of the PDF and paste it correctly. PDFs whose text is garbled are refused with a reason.
+
+■ Connect to the others
+On the "Connect" page, copy your invitation code and send it. The other person pastes it into their app and presses "Join".
+People you have connected to before reconnect automatically. To use Penelope with a different group, open "Starting a different group" at the bottom of "Connect" and get a new code.
+
+■ Conversation records
+The conversation is saved automatically in "xliff" inside "data". Long sessions are saved in 30-minute parts, plus one file with everything joined.
+The subtitle page reloads for a moment at each part.
+Click "Open the conversation record" at the bottom of the subtitle page to open the place where the file is.
+
+■ Show subtitles over a stream or recording
+On the "Subtitle window" page, press "Open the subtitle window" to open a window with only the subtitles.
+In OBS, use Screen Capture (PipeWire) or Window Capture (PipeWire) and pick "Penelope Subtitles". On X11, use Window Capture (Xcomposite). To remove the background, add a Chroma Key filter.
+Keep the subtitle window open and do not minimise it. Closing it does not close the app.
+
+■ Change the colours
+Each speaker's name colour is chosen from their name, so the same person always has the same colour.
+To choose the colours of names, translations and original words yourself, open "Change the colours" on the "Subtitle window" page. They are used on the normal screen and in the subtitle window.
+
+■ Choose the models
+Penelope picks the recommended speech and translation models for the language you speak. To change them, open "Choose the models" in Settings.
+To use other models, paste a Hugging Face address under "Add a model", or choose files you have.
+Before downloading, Penelope checks the publisher's security scan, version and checksum. Files reported as dangerous or possibly altered are not downloaded, and formats that can run code when loaded are not used.
+If the app cannot open with a model you added, it goes back to the recommended one next time.
+
+■ Change the language
+The app starts in Japanese on a Japanese computer and in English otherwise. Switch under "Display language" in Settings, and your choice is kept. This does not affect how subtitles are translated.
+
+■ Where settings and records are kept
+They are in ~/.local/share/penelope (or in penelope under XDG_DATA_HOME, if you set it).
+"data" holds your settings and conversations, "kai" holds your materials and dictionaries. Both stay on this computer only, and remain after you uninstall the app.

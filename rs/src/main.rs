@@ -12,12 +12,15 @@ pub fn fast(h: *mut std::ffi::c_void) {
 }
 /// Mac の .app の中から動いているときの、その .app の場所
 pub fn bundle(e: &std::path::Path) -> Option<PathBuf> { let b = e.parent()?.parent()?.parent()?; (cfg!(target_os = "macos") && b.extension().is_some_and(|x| x == "app")).then(|| b.into()) }
-/// 設定、記録、取り込んだ資料を置く場所。Mac の .app の中には書き込めないので、決まった場所に置く
+/// 設定、記録、取り込んだ資料を置く場所。Mac の .app の中や、Linux でパッケージから入れた場所には書き込めないので、決まった場所に置く
+#[cfg(all(target_os = "linux", app))]
+pub fn home() -> PathBuf { let full = |k: &str| std::env::var_os(k).map(PathBuf::from).filter(|p| p.is_absolute()); full("XDG_DATA_HOME").or_else(|| full("HOME").map(|h| h.join(".local/share"))).unwrap_or_else(|| std::env::current_exe().unwrap().parent().unwrap().into()).join("penelope") }
+#[cfg(not(all(target_os = "linux", app)))]
 pub fn home() -> PathBuf { let e = std::env::current_exe().unwrap(); match (bundle(&e), std::env::var_os("HOME")) { (Some(_), Some(h)) => PathBuf::from(h).join("Library/Application Support/Penelope"), _ => e.parent().unwrap().into() } }
 /// 声の処理に使う芯の数。Mac では速い芯だけを数える
 fn quick(n: i32) -> i32 { #[cfg(target_os = "macos")] { unsafe extern "C" { fn sysctlbyname(k: *const std::ffi::c_char, o: *mut i32, n: *mut usize, p: *const u8, m: usize) -> i32; } let (mut v, mut z) = (0i32, 4usize); if unsafe { sysctlbyname(c"hw.perflevel0.physicalcpu".as_ptr(), &mut v, &mut z, std::ptr::null(), 0) } == 0 && v > 0 { return v.clamp(4.min(n), 8) } } (n / 2).clamp(4.min(n), 8) }
 /// うまく動かないときに見る記録。起動の様子と時間と失敗だけを書き、話した内容は書かない
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(app)]
 fn log() {
     let d = home(); let _ = std::fs::create_dir_all(&d); let f = d.join("log.txt"); if std::fs::metadata(&f).is_ok_and(|m| m.len() > 300_000) { let _ = std::fs::rename(&f, d.join("log_old.txt")); } // 前の回の続きに書き足し、長くなったら1つ前へ送る
     let Ok(f) = std::fs::OpenOptions::new().create(true).append(true).open(&f) else { return };
@@ -25,6 +28,11 @@ fn log() {
         use std::os::windows::{io::IntoRawHandle, process::CommandExt}; #[link(name = "kernel32")] unsafe extern "system" { fn SetStdHandle(n: u32, h: *mut std::ffi::c_void) -> i32; } unsafe { SetStdHandle(-12i32 as u32, f.into_raw_handle()); }
         let v = std::process::Command::new("cmd").args(["/c", "ver"]).creation_flags(0x08000000).output().map(|o| o.stdout.into_iter().filter(|b| b.is_ascii_graphic() || *b == b' ').map(char::from).collect::<String>()).unwrap_or_default();
         eprintln!("\n{} Penelope {} / {} / WebView2 {} / {}コア / {}", log::clock(), env!("CARGO_PKG_VERSION"), v.trim(), wry::webview_version().unwrap_or_else(|e| e.to_string()), std::thread::available_parallelism().map_or(0, |n| n.get()), if std::env::var_os("DOKUSHOKAI_AGAIN").is_some() { "開き直し" } else { "起動" });
+    }
+    #[cfg(target_os = "linux")] {
+        use std::os::fd::IntoRawFd; unsafe extern "C" { fn dup2(a: i32, b: i32) -> i32; } let n = f.into_raw_fd(); unsafe { dup2(n, 2); }
+        let pick = |f: &str, k: &str| std::fs::read_to_string(f).unwrap_or_default().lines().find_map(|l| l.strip_prefix(k).map(|v| v.trim_matches(|c: char| "=:\" \t".contains(c)).to_string())).unwrap_or_default(); let env = |k: &str| std::env::var(k).unwrap_or_default();
+        eprintln!("\n{} Penelope {} / {} / Linux {} / {} {} / WebKitGTK {} / {} / {}コア / メモリ {} / {}", log::clock(), env!("CARGO_PKG_VERSION"), pick("/etc/os-release", "PRETTY_NAME"), std::fs::read_to_string("/proc/sys/kernel/osrelease").unwrap_or_default().trim(), env("XDG_CURRENT_DESKTOP"), env("XDG_SESSION_TYPE"), wry::webview_version().unwrap_or_else(|e| e.to_string()), pick("/proc/cpuinfo", "model name"), std::thread::available_parallelism().map_or(0, |n| n.get()), pick("/proc/meminfo", "MemTotal"), if std::env::var_os("DOKUSHOKAI_AGAIN").is_some() { "開き直し" } else { "起動" });
     }
     #[cfg(target_os = "macos")] {
     use std::os::fd::IntoRawFd; unsafe extern "C" { fn dup2(a: i32, b: i32) -> i32; } let n = f.into_raw_fd(); unsafe { dup2(n, 2); }
@@ -35,7 +43,7 @@ fn log() {
 /// ふつうに開いたら自分の窓を出す。--port などを付けたときは、窓を出さずに動く
 fn main() {
     let easy = std::env::args().len() == 1;
-    #[cfg(any(windows, target_os = "macos"))] if easy { log() }
+    #[cfg(app)] if easy { log() }
     #[cfg(app)] {
         win::job(); if easy {
             let dir = home().join("data"); start::tongue(&dir); let (tx, rx) = std::sync::mpsc::channel(); let (t2, d2) = (tx.clone(), dir.clone());

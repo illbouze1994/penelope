@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Penelope
+GenericName=Live translated subtitles
+GenericName[ja]=相互翻訳の字幕
+Comment=Turns speech into subtitles in the language each person reads, on this computer
+Comment[ja]=話した言葉を、このパソコンの中だけで訳し、相手の読む言葉の字幕にします
+Exec=penelope
+Icon=penelope
+Terminal=false
+Categories=AudioVideo;Audio;
+Keywords=subtitle;translation;speech;字幕;翻訳;通訳;
+StartupNotify=true
+StartupWMClass=penelope

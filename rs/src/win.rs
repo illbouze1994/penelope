@@ -5,7 +5,7 @@ use crate::start::Door;
 use std::{path::Path, sync::{Arc, OnceLock, mpsc::Receiver}};
 use dokusho::l;
 use tao::{dpi::LogicalSize, event::{Event, WindowEvent}, event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy, EventLoopWindowTarget}, window::{Window, WindowBuilder}};
-pub enum Cmd { Over, Fail(String), Quit }
+pub enum Cmd { Over, Fail(String), Front, Quit }
 /// 画面の呼び方。Windows では、窓の部品の決まりでこの形になる。どちらも窓の中で受け取り、外へは出ない
 const BASE: &str = if cfg!(windows) { "http://penelope.localhost/" } else { "penelope://localhost/" };
 static TO: OnceLock<EventLoopProxy<Cmd>> = OnceLock::new();
@@ -42,7 +42,25 @@ pub fn send(c: Cmd) { if let Some(p) = TO.get() { let _ = p.send_event(c); } }
         let _ = m.append_items(&[&a, &e]); m.init_for_nsapp(); m
     }
 }
-#[cfg(target_os = "linux")] mod os { pub fn job() {} pub fn front() {} pub fn alert(t: &str) { eprintln!("{t}") } }
+#[cfg(target_os = "linux")] mod os {
+    use std::{os::unix::net::{UnixListener, UnixStream}, path::{Path, PathBuf}};
+    /// 部品は、アプリが終わると入力が切れて自分で終わる。ここでは、窓を作る前に決めておくことだけをする
+    pub fn job() {
+        gtk::glib::set_prgname(Some("penelope")); gtk::glib::set_application_name("Penelope"); // 窓とメニューの項目（penelope.desktop）を結び付ける名前
+        // NVIDIA の公式ドライバーでは、窓が真っ白になったり開かなかったりするので、効く設定を足す。自分で決めてあれば触らない
+        // https://bugs.webkit.org/show_bug.cgi?id=280210
+        if Path::new("/sys/module/nvidia").exists() { let k = if std::env::var_os("WAYLAND_DISPLAY").is_some() { "__NV_DISABLE_EXPLICIT_SYNC" } else { "WEBKIT_DISABLE_DMABUF_RENDERER" }; if std::env::var_os(k).is_none() { unsafe { std::env::set_var(k, "1") } } }
+    }
+    fn at() -> PathBuf { crate::home().join("data/front") }
+    /// 2つ目に開いたアプリからの知らせを待つ。開いているのは自分だけと確かめたあとなので、残っている口は消してよい
+    pub fn wait() { gtk::Window::set_default_icon_name("penelope"); let p = at(); let _ = std::fs::remove_file(&p); match UnixListener::bind(&p) { Ok(l) => { std::thread::spawn(move || for c in l.incoming() { if c.is_ok() { super::send(super::Cmd::Front) } }); } Err(e) => eprintln!("前に出す知らせを受けられません: {e}") } }
+    /// もう開いている窓を前に出す
+    pub fn front() { let _ = UnixStream::connect(at()); }
+    /// すぐに終わる。ふつうに終わると、WebKitGTK などの後片付けが動いているスレッドとぶつかり、異常終了になることがある。保存はもう済んでいる
+    pub fn over() -> ! { unsafe extern "C" { fn _exit(c: i32) -> !; } unsafe { _exit(0) } }
+    /// 窓そのものを出せないときの知らせ
+    pub fn alert(t: &str) { use gtk::prelude::*; if gtk::is_initialized_main_thread() { let d = gtk::MessageDialog::new(None::<&gtk::Window>, gtk::DialogFlags::empty(), gtk::MessageType::Error, gtk::ButtonsType::Close, t); d.set_title("Penelope"); d.run(); d.close() } }
+}
 pub use os::{alert, front, job};
 /// はじめの大きさ。設定、資料、つなぐ、字幕の窓の画面が、スクロールなしで収まる
 const WIDE: f64 = 1280.; const HIGH: f64 = 760.;
@@ -85,6 +103,7 @@ fn open(ev: &EventLoopWindowTarget<Cmd>, cx: &mut wry::WebContext, page: &Result
 /// 画面の用意ができるのを待って窓を開く。できないまま終われば何も出さない
 pub fn run(page: Receiver<Result<Arc<Door>>>, dir: &Path) -> Result<()> {
     let p = match page.recv() { Ok(p) => p, Err(_) => return Ok(()) }; let ev = EventLoopBuilder::<Cmd>::with_user_event().build(); let _ = TO.set(ev.create_proxy());
+    #[cfg(target_os = "linux")] os::wait();
     #[cfg(target_os = "macos")] let _menu = os::menu();
     // 開き直したときは、前の窓の部品が置き場を手放すまで待つ。この印は、部品が終わると消える
     #[cfg(windows)] { let f = dir.join("webview/EBWebView/lockfile"); let t = std::time::Instant::now(); while f.exists() && t.elapsed().as_secs() < 5 { std::thread::sleep(std::time::Duration::from_millis(100)) } if t.elapsed().as_millis() > 50 { eprintln!("前の窓の部品を待ちました: {}ms", t.elapsed().as_millis()) } }
@@ -93,8 +112,9 @@ pub fn run(page: Receiver<Result<Arc<Door>>>, dir: &Path) -> Result<()> {
     ev.run(move |e, ev, c| { *c = ControlFlow::Wait; let _ = &cx; match e {
         Event::WindowEvent { event: WindowEvent::CloseRequested, window_id, .. } if window_id != w.id() => sub = None,
         Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => { eprintln!("窓が閉じられました"); *c = ControlFlow::Exit }
+        Event::UserEvent(Cmd::Front) => { w.set_minimized(false); w.set_focus() }
         Event::UserEvent(Cmd::Quit) => *c = ControlFlow::Exit,
-        Event::LoopDestroyed => { crate::start::trying(&at, None); if let Some(f) = END.get() { f() } eprintln!("{} 終わり（窓を出してから{}秒）", crate::log::clock(), t0.elapsed().as_secs()) } // ⌘Q で終わるときも、ここは必ず通る
+        Event::LoopDestroyed => { crate::start::trying(&at, None); if let Some(f) = END.get() { f() } eprintln!("{} 終わり（窓を出してから{}秒）", crate::log::clock(), t0.elapsed().as_secs()); #[cfg(target_os = "linux")] os::over() } // ⌘Q で終わるときも、ここは必ず通る
         Event::UserEvent(Cmd::Over) => match &sub { Some((_, w)) => { w.set_minimized(false); w.set_focus() } None => match open(ev, &mut cx[1], &p, true) { Ok(o) => sub = Some(o), Err(e) => eprintln!("{e:#}") } },
         Event::UserEvent(Cmd::Fail(t)) => { let _ = v.load_html(&fail(&t)); } _ => {} } })
 }

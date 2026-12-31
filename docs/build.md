@@ -1,6 +1,6 @@
 # 組み立て方
 
-Linux（x86-64）の上で、Linux版（試験用）、Windows版、Mac版（Apple Silicon）を組み立てています。Rust 1.100.1（2024 edition）、cmake、clang、llvm-18 を使いました。
+Linux（x86-64）の上で、Linux版、Windows版、Mac版（Apple Silicon）を組み立てています。Rust 1.100.1（2024 edition）、cmake、clang、llvm-18 を使いました。
 試験用のLinux版だけなら、`bash scripts/setup.sh linux` のあと `cd rs && cargo build --release` で足ります。
 
 ## 最初に用意するもの
@@ -20,12 +20,24 @@ Linux（x86-64）の上で、Linux版（試験用）、Windows版、Mac版（App
 ## 組み立て
 
     cd rs && cargo build --release                                   # Linux（ブラウザーで見る試験用）
-    cargo build --release --features gtk --target-dir target-gtk     # Linux（窓を出す試験用。GTKとWebKitGTKが要る）
+    cargo build --release --features gtk --target-dir target-gtk     # Linux（配布版。窓とマイクが付く。GTKとWebKitGTKが要る）
     bash win.sh   && bash ../lib/win_pack.sh <DLLのフォルダ> && python3 ../lib/win_zip.py
     bash mac.sh   && bash ../lib/mac/pack.sh && python3 ../lib/mac/zip.py
 
 `<DLLのフォルダ>` には WebView2Loader.dll、haas-gguf.exe、onnxruntime.dll、sherpa-onnx-c-api.dll を置く。Windowsの組み立てには mingw-w64（posix）が要る。
 Rustの部品の使用条件の一覧は、Windowsでは `win_pack.sh` が作る。Macは `python3 lib/mac/lic.py aarch64-apple-darwin "lib/mac/licenses/Rust crates.txt"` で、部品を変えたときに作り直す。
+
+### Linuxの配布版
+古い glibc でも動くよう、`lib/linux/Dockerfile` の Ubuntu 22.04 の中で組み立てる。`~/.cargo` と `~/.rustup` は、外のものをそのまま見せる。
+
+    docker build -t penelope-linux lib/linux
+    docker run --rm -v ~/.cargo:/root/.cargo -v ~/.rustup:/root/.rustup -v "$PWD":/p -v <モデルのフォルダ>:/m -e PENELOPE_MODELS=/m penelope-linux bash -c '
+      export PATH=/root/.cargo/bin:$PATH; bash /p/lib/linux/haas.sh; cd /p/rs && cargo build --release --features gtk --target-dir target-gtk && bash /p/lib/linux/pack.sh /p/dist'
+
+`dist` に、Arch系の `.pkg.tar.zst`、Debian系の `.deb`、Fedora と openSUSE の `.rpm`、そのほかの `.tar.gz` ができる。GTK、WebKitGTK、ALSA は各ディストリビューションのものを使い、同梱しない。
+設定と記録は `~/.local/share/penelope` に置く。マイクは PulseAudio の口（PipeWire も持っている）から取り、無ければ ALSA を使う。
+
+`lib/linux/test/t.sh` は、入れたパッケージを、仮の画面（Xvfb）と仮のマイクで動かし、声から字幕までを画像と記録に残す。
 
 ## 試験
 

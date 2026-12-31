@@ -1,0 +1,48 @@
+Penelope（Linux版・お試し）
+
+話した言葉を、相手の読む言葉の字幕にするアプリです。
+話せるのは日本語、英語、中国語、韓国語、欧州の15の言葉、読めるのは53の言葉です。日本語と英語のほかは試験中です。
+
+使えるPC: 64ビット（x86-64）でAVX2が使えるCPU、メモリ8GB以上、空き3GB以上。GPUは要りません。
+glibc 2.35以上と WebKitGTK 4.1 があるディストリビューションで動きます。
+
+■ 入れ方
+落としたファイルのあるフォルダで、自分のディストリビューションの行を打ちます。
+・Arch、CachyOS、Manjaro、EndeavourOS
+    sudo pacman -U ./penelope-*-x86_64.pkg.tar.zst
+・Ubuntu 22.04以降、Debian 12以降、Linux Mint 21以降
+    sudo apt install ./penelope_*_amd64.deb
+・Fedora
+    sudo dnf install ./penelope-*.x86_64.rpm
+・openSUSE
+    sudo zypper install --allow-unsigned-rpm ./penelope-*.x86_64.rpm
+・そのほか
+    .tar.gz を展開し、「Penelope」フォルダの中の penelope を開きます。GTK 3、WebKitGTK 4.1、ALSA のライブラリと curl、xdg-utils が要ります。
+日本語の字が四角になるときは、Noto CJK のフォントを入れます（Archでは noto-fonts-cjk）。
+
+■ はじめて開くとき
+1. アプリの一覧から「Penelope」を開くか、端末で penelope と打ちます。
+2. 名前と自分の言葉、マイクを選んで「始める」を押します。
+   はじめの1回だけ、聞き取りと翻訳の部品（0.9GBから1.6GB）を、公開元の Hugging Face からダウンロードします。閉じても、次に開くと続きから始まります。
+   2回目からはダウンロードはありません。相手とつなぐときはインターネットを使います。
+
+■ 新しい版に入れ替えるとき
+アプリを閉じ、新しいファイルを同じ方法で入れます。設定、資料、ダウンロード済みの部品はそのまま使えます。
+
+■ うまく動かないとき
+・窓が真っ白のとき: 端末で次のように打って開いてみてください。
+    WEBKIT_DISABLE_DMABUF_RENDERER=1 penelope
+・声が届かないとき: デスクトップの音の設定（または pavucontrol）で、使うマイクが選ばれていて、消音でないことを確かめます。
+・それでもだめなとき: ~/.local/share/penelope/log.txt を送ってください。ディストリビューションとCPUの名前、起動と終わりの様子、エラーだけが書かれていて、話した内容は入っていません。
+  同じ場所の「data」と「kai」は送らないでください。会話の記録と、取り込んだ資料と辞書が入っています。
+
+■ 知っておいてほしいこと
+・声も字幕も、翻訳のために外へ送ることはありません。翻訳はこのPCの中でします。
+・つないだ相手にだけ、字幕の文字と、題材の題名、資料から取った用語や人名を、暗号にして送ります。題名と用語は、「つなぐ」の画面で渡さないようにもできます。資料の本文は送りません。
+・部品をダウンロードするとき、名前や声は送りません。
+・Webページを「資料」に入れたときだけ、そのページを読みに行きます。
+・試すための見本「哲学の見本辞書.csv」と使用条件は、/usr/share/doc/penelope にあります。
+・消すときは、パッケージを消し（pacman -R、apt remove、dnf remove、zypper remove のあとに penelope）、~/.local/share/penelope を消します。
+
+翻訳: Built with PLaMo
+製品番号: ILBZ-0001

@@ -1,7 +1,7 @@
 # 同梱した部品の使用条件を1つの文書に集める
 import json,subprocess,os,glob,re
 E={**os.environ}
-m=json.loads(subprocess.run(['cargo','metadata','--format-version','1','--filter-platform',__import__('sys').argv[1]],cwd=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../rs'),capture_output=True,text=True,env=E).stdout)
+m=json.loads(subprocess.run(['cargo','metadata','--format-version','1','--filter-platform',__import__('sys').argv[1],*(['--features',__import__('sys').argv[3]] if len(__import__('sys').argv)>3 else [])],cwd=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../rs'),capture_output=True,text=True,env=E).stdout)
 P={p['id']:p for p in m['packages']}; R={n['id']:n for n in m['resolve']['nodes']}; seen=set(); st=[m['resolve']['root']]
 while st:
     i=st.pop()

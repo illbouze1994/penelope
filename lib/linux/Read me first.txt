@@ -1,0 +1,48 @@
+Penelope (Linux, trial version)
+
+Penelope turns what you say into subtitles in the language each person reads.
+You can speak Japanese, English, Chinese, Korean and 15 European languages, and read 53 languages. Languages other than Japanese and English are experimental.
+
+You need: a 64-bit (x86-64) CPU with AVX2, at least 8 GB of memory and 3 GB of free space. No GPU is needed.
+It runs on distributions with glibc 2.35 or later and WebKitGTK 4.1.
+
+■ Installing
+In the folder with the downloaded file, run the line for your distribution.
+- Arch, CachyOS, Manjaro, EndeavourOS
+    sudo pacman -U ./penelope-*-x86_64.pkg.tar.zst
+- Ubuntu 22.04 or later, Debian 12 or later, Linux Mint 21 or later
+    sudo apt install ./penelope_*_amd64.deb
+- Fedora
+    sudo dnf install ./penelope-*.x86_64.rpm
+- openSUSE
+    sudo zypper install --allow-unsigned-rpm ./penelope-*.x86_64.rpm
+- Others
+    Extract the .tar.gz and open penelope in the "Penelope" folder. It needs GTK 3, WebKitGTK 4.1, the ALSA library, curl and xdg-utils.
+If Japanese text shows as boxes, install the Noto CJK fonts (noto-fonts-cjk on Arch).
+
+■ Opening it for the first time
+1. Open "Penelope" from your app menu, or type penelope in a terminal.
+2. Choose your name, your language and your microphone, then click Start.
+   The first time only, the speech and translation parts (0.9 to 1.6 GB) are downloaded from Hugging Face, where their makers publish them. If you close the app, it continues next time.
+   After that nothing is downloaded. Connecting to the others uses the internet.
+
+■ Updating to a newer version
+Close the app and install the new file the same way. Your settings, materials and downloaded parts are kept.
+
+■ If something goes wrong
+- The window is blank: try opening it from a terminal like this.
+    WEBKIT_DISABLE_DMABUF_RENDERER=1 penelope
+- Your voice is not heard: in your desktop's sound settings (or pavucontrol), check that the right microphone is selected and not muted.
+- Still not working: send ~/.local/share/penelope/log.txt. It only contains the names of your distribution and CPU, how the app started and closed, and errors, not what you said.
+  Please do not send "data" or "kai" from the same place. They hold your conversations and the materials and dictionaries you added.
+
+■ Good to know
+- Your voice and subtitles are never sent anywhere for translation. Translation happens on this PC.
+- Subtitle text, the titles of your topic materials, and terms and names taken from them are sent, encrypted, only to the people you connect to. You can turn off sharing titles and terms on the "Connect" page. The text of the materials is not sent.
+- Your name and voice are not sent when the parts are downloaded.
+- A web page is fetched only when you add its address to "Materials".
+- A small sample dictionary, "哲学の見本辞書.csv", and the licences are in /usr/share/doc/penelope.
+- To remove it, remove the package (pacman -R, apt remove, dnf remove or zypper remove, followed by penelope) and delete ~/.local/share/penelope.
+
+Translation: Built with PLaMo
+Product number: ILBZ-0001

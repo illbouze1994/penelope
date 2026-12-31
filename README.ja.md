@@ -42,7 +42,7 @@
 
 ## 使い方
 
-1. [Releases](../../releases) から、自分のPC用のzipを取り、展開します。
+1. [Releases](../../releases) から、自分のPC用のファイルを取ります。WindowsとMacはzipを展開します。Linuxは下の表のファイルを入れます。
 2. `Penelope` を開きます。まだ署名が付いていないので、はじめは警告が出ます。開き方は、付いている「はじめに.txt」にあります。
 3. 名前、自分の言葉、マイクを選んで「始める」を押します。はじめの1回だけ、部品（0.9〜1.6GB）をダウンロードします。
 4. 「つなぐ」で合言葉をコピーして相手に送ります。相手は自分のアプリに貼って「参加する」を押します。
@@ -52,6 +52,15 @@
 |---|---|
 | Windows | Windows 10 / 11（64ビット、AVX2が使えるCPU）、メモリ8GB以上、空き3GB以上 |
 | Mac | Apple Silicon、macOS 14.2以上 |
+| Linux（試験中） | 64ビット（x86-64）、AVX2が使えるCPU、メモリ8GB以上、空き3GB以上、glibc 2.35以上、WebKitGTK 4.1 |
+
+| Linuxのディストリビューション | 入れ方 |
+|---|---|
+| Arch、CachyOS、Manjaro | `sudo pacman -U ./penelope-*-x86_64.pkg.tar.zst` |
+| Ubuntu 22.04以降、Debian 12以降、Linux Mint 21以降 | `sudo apt install ./penelope_*_amd64.deb` |
+| Fedora | `sudo dnf install ./penelope-*.x86_64.rpm` |
+| openSUSE | `sudo zypper install --allow-unsigned-rpm ./penelope-*.x86_64.rpm` |
+| そのほか | `penelope-*-linux-x86_64.tar.gz` を展開して、中の `penelope` を開く |
 
 くわしい使い方は、アプリの「使い方」の画面にあります。
 

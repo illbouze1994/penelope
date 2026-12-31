@@ -42,7 +42,7 @@ It brings this together with three other things in one app:
 
 ## How to use it
 
-1. Download the zip for your computer from [Releases](../../releases) and extract it.
+1. Download the file for your computer from [Releases](../../releases). Extract the zip on Windows and Mac. On Linux, install the package as shown below.
 2. Open `Penelope`. It is not signed yet, so you will see a warning the first time. "Read me first.txt" in the zip explains how to open it.
 3. Choose your name, your language and your microphone, then press Start. The first time only, 0.9 to 1.6 GB of speech and translation parts are downloaded.
 4. On the Connect page, copy the invitation code and send it. The other person pastes it into their app and presses Join.
@@ -52,6 +52,15 @@ It brings this together with three other things in one app:
 |---|---|
 | Windows | Windows 10 or 11 (64-bit, CPU with AVX2), 8 GB of memory, 3 GB of free space |
 | Mac | Apple Silicon, macOS 14.2 or later |
+| Linux (experimental) | 64-bit (x86-64) CPU with AVX2, 8 GB of memory or more, 3 GB of free space, glibc 2.35 or later, WebKitGTK 4.1 |
+
+| Linux distribution | How to install |
+|---|---|
+| Arch, CachyOS, Manjaro | `sudo pacman -U ./penelope-*-x86_64.pkg.tar.zst` |
+| Ubuntu 22.04+, Debian 12+, Linux Mint 21+ | `sudo apt install ./penelope_*_amd64.deb` |
+| Fedora | `sudo dnf install ./penelope-*.x86_64.rpm` |
+| openSUSE | `sudo zypper install --allow-unsigned-rpm ./penelope-*.x86_64.rpm` |
+| Others | Extract `penelope-*-linux-x86_64.tar.gz` and open `penelope` inside |
 
 The Help page in the app has the details.
 

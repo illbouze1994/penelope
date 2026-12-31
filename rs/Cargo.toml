@@ -25,12 +25,14 @@ tao = { version = "0.38", default-features = false, features = ["rwh_06"] }
 wry = "0.58"
 [target.'cfg(target_os = "macos")'.dependencies]
 muda = { version = "0.22", default-features = false }
-# 窓の動きを Linux で確かめるときだけ使う（cargo build --features gtk）
+# Linux の配布版で使う（cargo build --features gtk）。付けなければ、窓もマイクも無い試験用になる
 [target.'cfg(target_os = "linux")'.dependencies]
+cpal = { version = "0.18", features = ["pulseaudio"], optional = true }
+gtk = { version = "0.19", optional = true }
 tao = { version = "0.38", default-features = false, features = ["rwh_06", "x11"], optional = true }
 wry = { version = "0.58", features = ["linux-body"], optional = true }
 [features]
-gtk = ["dep:tao", "dep:wry"]
+gtk = ["dep:tao", "dep:wry", "dep:gtk", "dep:cpal"]
 [profile.release]
 opt-level = 3
 
