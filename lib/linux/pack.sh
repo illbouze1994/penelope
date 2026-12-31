@@ -21,7 +21,7 @@ for i in range(struct.unpack('<H',b[4:6])[0]):
     if b[6+16*i]==0: open(sys.argv[2],'wb').write(b[o:o+n]); break
 PY
 chmod -R u=rwX,go=rX "$R"; find "$R" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +; KB=$(du -sk "$R" | cut -f1)
-SHORT="Live translated subtitles for conversations, running entirely on your computer"
+SHORT="Two-way live translation for conversations, running entirely on your computer"
 # Arch、CachyOS、Manjaro、EndeavourOS
 { echo "pkgname = $N"; echo "pkgbase = $N"; echo "pkgver = $V-1"; echo "pkgdesc = $SHORT"; echo "url = $URL"; echo "builddate = $SOURCE_DATE_EPOCH"; echo "packager = illbouze"; echo "size = $((KB*1024))"; echo "arch = x86_64"; echo "license = custom"
   for d in glibc gcc-libs gtk3 webkit2gtk-4.1 alsa-lib curl xdg-utils hicolor-icon-theme; do echo "depend = $d"; done; echo "optdepend = noto-fonts-cjk: Japanese, Chinese and Korean subtitles"; } > "$R/.PKGINFO"
@@ -40,7 +40,7 @@ Section: sound
 Priority: optional
 Homepage: $URL
 Description: $SHORT
- Penelope turns what you say into subtitles in the language each person reads.
+ Penelope shows what you say at once in the language each person reads.
  Speech recognition and translation run on this computer.
 C
 dpkg-deb -Zxz --root-owner-group --build "$T/deb" "$O/${N}_$V-1_amd64.deb" >/dev/null
@@ -60,7 +60,7 @@ URL: $URL
 Requires: curl, xdg-utils, hicolor-icon-theme
 Recommends: (google-noto-sans-cjk-fonts or google-noto-sans-cjk-vf-fonts or noto-sans-cjk-fonts)
 %description
-Penelope turns what you say into subtitles in the language each person reads.
+Penelope shows what you say at once in the language each person reads.
 Speech recognition and translation run on this computer.
 %install
 cp -a $R/. %{buildroot}/

@@ -1,10 +1,10 @@
 [Desktop Entry]
 Type=Application
 Name=Penelope
-GenericName=Live translated subtitles
-GenericName[ja]=相互翻訳の字幕
-Comment=Turns speech into subtitles in the language each person reads, on this computer
-Comment[ja]=話した言葉を、このパソコンの中だけで訳し、相手の読む言葉の字幕にします
+GenericName=Live conversation translation
+GenericName[ja]=会話の相互翻訳
+Comment=Shows what you say at once in the language each person reads, translated on this computer
+Comment[ja]=話した言葉を、このパソコンの中だけで訳し、相手の読む言葉ですぐに見せます
 Exec=penelope
 Icon=penelope
 Terminal=false

@@ -7,11 +7,13 @@
 
 English | [日本語](README.ja.md)
 
-Penelope is a general-purpose, local, two-way translation app for people who speak different languages. What you say is translated entirely on your own computer and appears at once as a subtitle in the language the other person reads.
+Penelope is a general-purpose, local, two-way translation app that lets people who speak different languages just keep talking. What you say is translated entirely on your own computer and shown at once in the other person's language.
 
-Conversations change as they go, so Penelope doesn't treat a subtitle as the last word. When it notices that you have rephrased something, it marks the earlier subtitle as said again and translates what follows with the new wording in mind. It picks up the background from the documents and dictionaries you already have, so there is no need to type in terms one by one. Misspeak, or change your mind, and you can simply keep talking.
+Translation makes mistakes. But if you wait for the right translation, the conversation stops while you wait. So Penelope shows you what it has at blazing speed, including the fact that it may be wrong. It marks words it is not sure it heard, and when another translation seems likely, it adds it after "Maybe".
 
-![The subtitle screen, with Japanese speech translated into English](docs/images/subtitles.en.webp)
+The rest is left to the quick back-and-forth between people. If something looks odd, ask. If you misspeak, say it again. When Penelope notices that you have rephrased something, it marks the earlier line as said again and translates what follows with the new wording in mind. It picks up the background from the documents and dictionaries you already have, so there is no need to type in terms one by one.
+
+![The conversation screen, with Japanese speech translated into English](docs/images/subtitles.en.webp)
 
 ## What makes Penelope different
 
@@ -27,11 +29,11 @@ It brings this together with three other things in one app:
 
 ## What it does
 
-- **Turns speech into subtitles in the other person's language.** You can speak Japanese, English, Chinese, Korean and 15 European languages, and read 53. Languages other than Japanese and English are experimental.
+- **Turns what you say into the other person's language.** You can speak Japanese, English, Chinese, Korean and 15 European languages, and read 53. Languages other than Japanese and English are experimental.
 - **Keeps your voice on your computer.** Speech recognition and translation both run locally. No GPU is needed.
 - **Uses your own documents.** Add books or handouts, and Penelope uses them to hear and translate names and terms correctly. You can search inside them too.
-- **Uses your own dictionaries.** Add tables, Yomitan dictionaries or dictionary PDFs, and their translations are used in the subtitles.
-- **Connects with an invitation code.** What is sent is subtitle text, your name and language settings, the titles of your topic materials, terms and names taken from them, and terms that come up in the conversation with their translations. It is encrypted, and your voice and the text of the materials are never sent. You can turn off sharing titles and terms.
+- **Uses your own dictionaries.** Add tables, Yomitan dictionaries or dictionary PDFs, and Penelope uses their translations.
+- **Connects with an invitation code.** What is sent is the text of what you say and its translation, your name and language settings, the titles of your topic materials, terms and names taken from them, and terms that come up in the conversation with their translations. It is encrypted, and your voice and the text of the materials are never sent. You can turn off sharing titles and terms.
 - **Lets you correct yourself.** Say "No, I mean ..." and the earlier line is dimmed and no longer used as context for later translations. At first this reaches back up to 3 of your own lines within 25 seconds. You can change how far in the settings.
 - **Reviews earlier translations.** While you are not speaking, Penelope translates your short lines again in light of what was said next. Only when the meaning changes, it adds the new translation after "Maybe" below the first one, on everyone's screen. It looks back up to 6 lines and 40 seconds. It does not catch everything, and a suggestion can be wrong.
 - **Marks words it may have misheard.** Words it is not sure about get a dotted underline. For now this works only for English with the recommended speech model, and a word with no underline can still be wrong.
@@ -46,7 +48,7 @@ It brings this together with three other things in one app:
 2. Open `Penelope`. It is not signed yet, so you will see a warning the first time. "Read me first.txt" in the zip explains how to open it.
 3. Choose your name, your language and your microphone, then press Start. The first time only, 0.9 to 1.6 GB of speech and translation parts are downloaded.
 4. On the Connect page, copy the invitation code and send it. The other person pastes it into their app and presses Join.
-5. Start talking, and the subtitles appear.
+5. Start talking, and your words appear in the other person's language.
 
 | | You need |
 |---|---|
@@ -84,7 +86,7 @@ The ideas that inspired Penelope:
 - Building: [docs/build.md](docs/build.md) (Japanese)
 - Checks: `scripts/check.sh`, the same locally and in CI. See [docs/checks.md](docs/checks.md) (Japanese)
 
-The conversion rules and term tables used in the released app are not public. This source builds and runs with a small set of sample rules, but its subtitles are not as good as the released app's.
+The conversion rules and term tables used in the released app are not public. This source builds and runs with a small set of sample rules, but its translations are not as good as the released app's.
 
 ## What it is built on
 

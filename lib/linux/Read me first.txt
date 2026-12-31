@@ -1,6 +1,6 @@
 Penelope (Linux, trial version)
 
-Penelope turns what you say into subtitles in the language each person reads.
+Penelope is a two-way translation app that lets people who speak different languages just keep talking. What you say is shown at once in the language each person reads.
 You can speak Japanese, English, Chinese, Korean and 15 European languages, and read 53 languages. Languages other than Japanese and English are experimental.
 
 You need: a 64-bit (x86-64) CPU with AVX2, at least 8 GB of memory and 3 GB of free space. No GPU is needed.
