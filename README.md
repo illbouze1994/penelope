@@ -107,3 +107,7 @@ Product number: ILBZ-0001
 
 - Hiroki Fujihashi
 - Takashi Akaniwa
+
+---
+
+Penelope is free to use. If you find it useful, I would be glad if you [supported its development](https://github.com/sponsors/illbouze1994).

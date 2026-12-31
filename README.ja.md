@@ -107,3 +107,7 @@ Penelope のソースは [Apache License 2.0](LICENSE) です。上のデータ�
 
 - Hiroki Fujihashi
 - Takashi Akaniwa
+
+---
+
+Penelope は無料で使えます。もし役に立ったら、[開発を応援](https://github.com/sponsors/illbouze1994)してもらえるとうれしいです。
