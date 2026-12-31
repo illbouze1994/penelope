@@ -11,7 +11,9 @@ Penelope is a general-purpose, local, two-way translation app that lets people w
 
 Translation makes mistakes. But if you wait for the right translation, the conversation stops while you wait. So Penelope shows you what it has at blazing speed, including the fact that it may be wrong. It marks words it is not sure it heard, and when another translation seems likely, it adds it after "Maybe".
 
-The rest is left to the quick back-and-forth between people. If something looks odd, ask. If it didn't come across, say it another way. If you got one part wrong, repeat the sentence with the fix, such as "No, I mean the meeting starts at four." In most cases Penelope marks the earlier line as said again and translates what follows with the corrected line in mind. It picks up the background from the documents and dictionaries you already have, so there is no need to type in terms one by one.
+The rest is left to the quick back-and-forth between people. If something looks odd, ask. If it didn't come across, say it another way. **In other words, Penelope supports what people already do in everyday conversation, so that it comes just as naturally between different languages.**
+
+If you got one part wrong, repeat the sentence with the fix, such as "No, I mean the meeting starts at four." In most cases Penelope marks the earlier line as said again and translates what follows with the corrected line in mind. It picks up the background from the documents and dictionaries you already have, so there is no need to type in terms one by one.
 
 ![The conversation screen, with Japanese speech translated into English](docs/images/subtitles.en.webp)
 
@@ -19,18 +21,18 @@ The rest is left to the quick back-and-forth between people. If something looks 
 
 **Your own documents and dictionaries become the context of the conversation.** Add meeting papers, articles, books or your own glossary, and Penelope uses the names and technical terms in them both to hear and to translate.
 
-**Connected people share that context.** The titles and main terms of the materials each person has chosen, and the terms that come up as you talk, help everyone's speech recognition and translation. If your own materials have the same term, your translation is used. For now, only Japanese and English terms are shared.
+**Connected people share that context.** The titles and main terms of the materials each person has chosen, and the terms that come up as you talk, help everyone's speech recognition and translation. If your own materials have the same term, your translation is used.
 
 It brings this together with three other things in one app:
 
-- **Local.** Speech recognition and translation both run on your computer. You need no GPU and no translation service subscription.
+- **Local.** Speech recognition and translation both run on your computer. It works without a GPU, and you need no translation service subscription.
 - **Two-way.** Each person speaks and reads their own language. You connect with an invitation code.
 - **Fast.** Penelope puts keeping the conversation going ahead of capturing every nuance.
 
 ## What it does
 
 - **Turns what you say into the other person's language.** You can speak Japanese, English, Chinese, Korean and 15 European languages, and read 53. Languages other than Japanese and English are experimental.
-- **Keeps your voice on your computer.** Speech recognition and translation both run locally. No GPU is needed.
+- **Keeps your voice on your computer.** Speech recognition and translation both run locally.
 - **Uses your own documents.** Add books or handouts, and Penelope uses them to hear and translate names and terms correctly. You can search inside them too.
 - **Uses your own dictionaries.** Add tables, Yomitan dictionaries or dictionary PDFs, and Penelope uses their translations.
 - **Connects with an invitation code.** What is sent is the text of what you say and its translation, your name and language settings, the titles of your topic materials, terms and names taken from them, and terms that come up in the conversation with their translations. It is encrypted, and your voice and the text of the materials are never sent. You can turn off sharing titles and terms.
