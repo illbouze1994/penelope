@@ -41,6 +41,16 @@ On the "Connect" page, copy your invitation code and send it. The other person p
 Give the other person this whole folder, but leave out "data" (your settings and records) and "kai" (your materials and dictionaries).
 People you have connected to before reconnect automatically. To use Penelope with a different group, open "Starting a different group" at the bottom of "Connect" and get a new code. If even one person in the new group is still connected to your earlier contacts, you will be connected to them again through that person, so everyone in the new group should get a new code before connecting.
 If Windows asks to allow network access, allow it.
+When someone joins with your code for the first time, "... wants to join" appears at the top. Press "Let in" if you know them, or "Refuse" if you do not. Until you press it, nothing you say and none of your topic reaches them.
+People introduced by someone you let in are connected without asking. If the person introducing them uses version 1.0.0, you are asked.
+
+■ Check that it is the same person as before
+Once you let someone in, a mark that only your two apps know is made automatically. The next time you meet, "Same as before" appears next to their name even if the invitation codes have changed. There is no account and no email address.
+"New" means they are not confirmed to be someone you met before, even if the name is the same. Anyone can use the same name.
+The app can only confirm that it is the same app as before. Before an important conversation, both press "Compare numbers" on the "Connect" page and read the 6 digits to each other on a call where you know the face or voice. If they match, the person is shown as "Checked".
+Terms that came up between the two of you, with their translations, are kept in both apps and used when you meet again. Sentences are not kept. You can see them under "People you have met" on the "Connect" page, remove them one by one, or forget the person. This removes only the copy on your own computer.
+If someone changes or loses their computer, they come in as "New". Compare numbers, and when you know it is them, choose who they were before. Your shared terms come back and the earlier computer is removed.
+Marks do not move to another computer. You cannot compare numbers with someone who uses version 1.0.0.
 
 ■ Conversation records
 The conversation is saved automatically in "xliff" inside "data". Long sessions are saved in 30-minute parts, plus one file with everything joined.
