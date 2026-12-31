@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 公開するタグ（例 v0.9.9） / tag of the draft release
+        description: 公開するタグ（例 v1.0.0） / tag of the draft release
         required: true
 permissions:
   contents: write
