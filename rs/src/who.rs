@@ -9,7 +9,7 @@ type S = State<(Arc<App>, Arc<Link>)>;
 fn button(op: &str, id: &str, more: &str, t: &str) -> String { format!("<button hx-post=/who hx-target='#who' hx-swap=outerHTML hx-vals='{}'>{t}</button> ", esc(&serde_json::json!({"op": op, "id": id, "old": more}).to_string())) }
 /// 機械が確かめられたことだけを言う。「本人」とは言わない
 fn level(p: &Peer, f: Option<&Friend>, all: &People) -> &'static str {
-    match f { Some(f) if !f.was.is_empty() => l("前に外した機器", "Device you replaced"), Some(f) if f.sure && p.proved => l("確かめた相手", "Checked"), Some(f) if all.old(f) => if p.can > 0 { l("前と同じ相手", "Same as before") } else { l("前と同じ機器", "Same device as before") }, _ => l("はじめて", "New") }
+    match f { Some(f) if !f.was.is_empty() => l("前に外した機器", "Device you replaced"), Some(f) if f.sure && (p.proved || p.num.same) => l("確かめた相手", "Checked"), Some(f) if all.old(f) => if p.can > 0 { l("前と同じ相手", "Same as before") } else { l("前と同じ機器", "Same device as before") }, _ => l("はじめて", "New") }
 }
 fn six(n: u32) -> String { format!("{:03} {:03}", n / 1000, n % 1000) }
 fn note(t: &str) -> String { format!("<p class=bad>{t}</p>") }

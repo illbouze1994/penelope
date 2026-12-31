@@ -74,7 +74,7 @@ impl Link {
     /// 番号を比べ始めるか、相手の求めに答える
     pub fn compare(&self, id: &str) { let me = self.ep.id().to_string(); self.with(id, |_, p| if p.can > 0 && p.on > 0 && p.friend.is_some() { p.num.press(&me, id) }); }
     /// 番号が同じだったか。違ったら、間にだれかがいるかもしれないので、印を捨てて切る
-    pub fn matched(&self, id: &str, same: bool) { let Some(Some(f)) = self.with(id, |_, p| { let f = p.friend.clone().filter(|_| p.num.show.is_some()); p.num.end(); f }) else { return }; if same { self.app.friends.lock().unwrap().sure(&f) } else { self.app.friends.lock().unwrap().doubt(&f); self.refuse(id) } }
+    pub fn matched(&self, id: &str, same: bool) { let Some(Some(f)) = self.with(id, |_, p| { let f = p.friend.clone().filter(|_| p.num.show.is_some()); p.num.end(); p.num.same = same && f.is_some(); f }) else { return }; if same { self.app.friends.lock().unwrap().sure(&f) } else { self.app.friends.lock().unwrap().doubt(&f); self.refuse(id) } }
     pub fn claim(&self, id: &str, old: Option<String>) { self.with(id, |_, p| p.claim = old); }
     /// 「この人は前の…」を確かめ終えた。前の機器は外れ、2人の言葉がこの相手に渡る
     pub fn restore(&self, id: &str) { let Some(Some((f, old))) = self.with(id, |_, p| p.friend.clone().zip(p.claim.take())) else { return }; let ok = self.app.friends.lock().unwrap().claim(&f, &old); if ok { self.drop_friend(&old, id) } }

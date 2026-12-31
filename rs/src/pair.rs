@@ -139,7 +139,7 @@ impl People {
 #[derive(Serialize, Deserialize, Clone, Default, PartialEq, Debug)] #[serde(default)] pub struct Num { /** 始めた側の、中身のハッシュ */ lock: String, /** 受けた側が、どのハッシュへの答えか */ of: String, /** 受けた側の値 */ back: String, /** 始めた側が、答えを見たあとで明かす中身 */ open: String }
 /// 番号を比べる途中の様子。始めた側が先に中身のハッシュを出すので、割り込む側は、答えを見てから番号を合わせられない（ZRTP や Matrix と同じ考え方）。
 /// 答えるのは、ボタンを1回押すごとに1回だけ。押さないうちに何度も試されることがない
-#[derive(Clone, Default)] pub struct Match { want: bool, key: Option<Key>, mine: Num, spent: String, theirs: Num, /** 画面に出す番号 */ pub show: Option<u32>, pub bad: bool }
+#[derive(Clone, Default)] pub struct Match { want: bool, key: Option<Key>, mine: Num, spent: String, theirs: Num, /** 画面に出す番号 */ pub show: Option<u32>, pub bad: bool, /** この接続で比べて、同じだった */ pub same: bool }
 fn lock(k: &Key, a: &str, b: &str) -> String { B.encode(Sha256::digest([b"penelope lock v1|", a.as_bytes(), b"|", b.as_bytes(), b"|", &k[..]].concat())) }
 /// 始めた側 a と、受けた側 b
 fn digits(a: (&str, &Key), b: (&str, &Key)) -> u32 { let h = Sha256::digest([b"penelope number v1|", a.0.as_bytes(), b"|", b.0.as_bytes(), b"|", &a.1[..], &b.1[..]].concat()); (u64::from_be_bytes(h[..8].try_into().unwrap()) % 1_000_000) as u32 }
