@@ -1,7 +1,7 @@
 ■ Start
 Open "Penelope" from your app menu, or type penelope in a terminal, to open the app window.
 The first time, choose your name, your language and your microphone. The language starts as your computer's display language.
-You speak the language you chose, and subtitles appear in it with the original words underneath. To read subtitles in a different language, open "Read subtitles in another language". Languages other than Japanese and English are experimental.
+You speak the language you chose, and subtitles appear in it with the original words underneath. To read subtitles in a different language, open "Read subtitles in another language". Latvian, Lithuanian, Slovenian and the 34 read-only languages are experimental.
 A bar next to the microphone name at the top shows how much sound is arriving, and the name turns green when it hears you. Quiet voices and voices on only one of the two channels are adjusted automatically. Just speak, and "Subtitles" fills up.
 Closing the window ends the app.
 

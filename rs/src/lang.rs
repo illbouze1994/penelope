@@ -11,8 +11,8 @@ pub const ALL: &[Lang] = &[
     g("ur", "ウルドゥー語", "Urdu", ""), g("uz", "ウズベク語", "Uzbek", ""), g("kk", "カザフ語", "Kazakh", ""), g("ca", "カタルーニャ語", "Catalan", ""), g("gu", "グジャラート語", "Gujarati", ""), g("km", "クメール語", "Khmer", ""), g("ka", "ジョージア語", "Georgian", ""), g("jv", "ジャワ語", "Javanese", ""), g("si", "シンハラ語", "Sinhala", ""), g("sw", "スワヒリ語", "Swahili", ""), g("ceb", "セブアノ語", "Cebuano", ""), g("sr", "セルビア語", "Serbian", ""), g("tl", "タガログ語", "Tagalog", ""), g("ta", "タミル語", "Tamil", ""), g("te", "テルグ語", "Telugu", ""), g("ne", "ネパール語", "Nepali", ""), g("eu", "バスク語", "Basque", ""), g("pa", "パンジャブ語", "Punjabi", ""), g("my", "ビルマ語", "Burmese", ""), g("he", "ヘブライ語", "Hebrew", ""), g("be", "ベラルーシ語", "Belarusian", ""), g("fa", "ペルシア語", "Persian", ""), g("bn", "ベンガル語", "Bengali", ""), g("mr", "マラーティー語", "Marathi", ""), g("ml", "マラヤーラム語", "Malayalam", ""), g("ms", "マレー語", "Malay", ""),
 ];
 impl Lang {
-    /// 画面に出す名前。日本語と英語のほかは、まだ質を充分に試していない
-    pub fn name(&self) -> String { let n = dokusho::l(self.ja, self.en); if matches!(self.code, "ja" | "en") { n.into() } else { format!("{n}{}", dokusho::l("（試験中）", " (experimental)")) } }
+    /// 画面に出す名前。聞き違いの多い3つの言葉と、読むだけの言葉には、試験中と添える
+    pub fn name(&self) -> String { let n = dokusho::l(self.ja, self.en); if !self.ear.is_empty() && !matches!(self.code, "lv" | "lt" | "sl") { n.into() } else { format!("{n}{}", dokusho::l("（試験中）", " (experimental)")) } }
 }
 pub fn find(c: &str) -> Option<&'static Lang> { ALL.iter().find(|l| l.code == c) }
 /// 話せる言葉
