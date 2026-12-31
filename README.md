@@ -33,7 +33,7 @@ It brings this together with three other things in one app:
 
 ## What it does
 
-- **Turns what you say into the other person's language.** You can speak Japanese, English, Chinese, Korean and 15 European languages, and read 53. Languages other than Japanese and English are experimental.
+- **Turns what you say into the other person's language.** You can speak Japanese, English, Chinese, Korean and 15 European languages, and read 53. Latvian, Lithuanian, Slovenian and the 34 read-only languages are experimental.
 - **Keeps your voice on your computer.** Speech recognition and translation both run locally.
 - **Uses your own documents.** Add books or handouts, and Penelope uses them to hear and translate names and terms correctly. You can search inside them too.
 - **Uses your own dictionaries.** Add tables, Yomitan dictionaries or dictionary PDFs, and Penelope uses their translations.
