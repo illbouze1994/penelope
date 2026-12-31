@@ -14,7 +14,7 @@
 <meta property="og:url" content="https://illbouze1994.github.io/penelope/en/">
 <meta property="og:image" content="https://illbouze1994.github.io/penelope/site/card-en.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#ffde2e">
+<meta name="theme-color" content="#ffffff">
 <link rel="icon" href="../site/icon.png">
 <link rel="preload" href="../site/seed-800.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../site/site.css">
@@ -22,19 +22,20 @@
 <body>
 <header class="top">
   <nav><img src="../images/logo-black.svg" alt="Penelope" width="230" height="75"><span><a href="../" lang="ja">日本語</a><a href="https://github.com/illbouze1994/penelope">GitHub</a></span></nav>
-  <h1>Don’t wait for<br>the <span class="dot">right</span><br>translation.</h1>
-  <div class="lead"><p>Penelope is a local, two-way translation app that lets people who speak different languages just keep talking. It shows you what it has at blazing speed, including the fact that it may be wrong. The rest is left to the quick back-and-forth between people.</p><a class="get" href="https://github.com/illbouze1994/penelope/releases/latest">Download</a></div>
-</header>
-<main>
-<section class="film">
-  <figure>
-    <video controls muted loop playsinline preload="metadata" width="1920" height="1350" aria-label="Aoi speaks Japanese and Ben speaks English. Hake is heard as hate and gets a dotted underline, Ben says it again, Aoi checks what Ben meant, and they understand each other">
+  <h1>Don’t wait for<br>the <span class="dot">right</span> translation.</h1>
+  <div class="see">
+    <video controls muted loop playsinline preload="metadata" width="1920" height="1350" poster="../site/poster.webp" aria-label="Aoi speaks Japanese and Ben speaks English. Hake is heard as hate and gets a dotted underline, Ben says it again, Aoi checks what Ben meant, and they understand each other">
       <source src="../site/conversation-narrow.mp4" type="video/mp4" media="(max-width:600px)">
       <source src="../site/conversation.mp4" type="video/mp4">
     </video>
-    <figcaption><b>Not sped up. The first translation appears 0.8 to 1.2 seconds after you stop talking.</b><span>“Hake”, a fish, is heard as “hate”, so Aoi reads “Let’s hate each other tonight.” The dotted underline marks a word Penelope is not sure it heard. Ben says it again, Aoi checks, and they understand each other. The voices are synthetic, and we chose a word that is easy to mishear. Recorded with two copies of a pre-release Linux build on one computer.</span></figcaption>
-  </figure>
-</section>
+    <script>
+    // 狭い画面では縦長の静止画にする。動きを減らす設定の人には、静止画のまま自動で再生しない
+    {const v=document.querySelector('video');if(matchMedia('(max-width:600px)').matches)v.poster='../site/poster-narrow.webp';if(!matchMedia('(prefers-reduced-motion:reduce)').matches)v.play().catch(()=>{})}
+    </script>
+    <div class="side"><p>Penelope is a local, two-way translation app that lets people who speak different languages just keep talking. It shows you what it has at blazing speed, including the fact that it may be wrong. The rest is left to the quick back-and-forth between people.</p><a class="get" href="https://github.com/illbouze1994/penelope/releases/latest">Download</a><p class="cap"><b>Not sped up. The first translation appears 0.8 to 1.2 seconds after you stop talking.</b>“Hake”, a fish, is heard as “hate”, so Aoi reads “Let’s hate each other tonight.” The dotted underline marks a word Penelope is not sure it heard. Ben says it again, Aoi checks, and they understand each other. The voices are synthetic.</p></div>
+  </div>
+</header>
+<main>
 <section class="core">
   <ol><li>Don’t try to translate nuance in real time.</li><li>Settle the context, and keep updating it.</li><li>Then translate at blazing speed.</li></ol>
   <p>If something looks odd, ask. If it didn’t come across, say it another way. Penelope supports what people already do in everyday conversation, so that it comes just as naturally between different languages.</p>
@@ -45,21 +46,13 @@
   <div><h2>Speak and read your own language</h2>You can speak 19 languages and read 53. Languages other than Japanese and English are experimental. You connect with an invitation code.</div>
   <div><h2>Lay it over a call or a stream</h2>A window with only the lines and their translations can go over Meet, Discord or a stream with OBS or similar. The record of the conversation stays on your computer.</div>
 </section>
-<section class="note">
-  <div><h2>Errors in meaning: 20 of 300 lines (6.7%)</h2>First translations of 300 lines picked at random from 122 Japanese and English conversations (<a href="https://github.com/tsuruoka-lab/BSD">Business Scene Dialogue</a>), 150 in each direction. The two preceding lines were used as context.</div>
-  <div><h2>Understood after saying it another way: 54 of 60 (90%)</h2>Each of those 20 lines, reworded three ways. An AI wrote the rewordings after seeing the wrong translation, so real conversations may do worse.</div>
-  <div><h2>How this was measured</h2>Both results are from 0.9.9, a pre-release version. No audio was used and the text was assumed to be heard correctly, so mishearing is not counted. An AI judged the translations, and no person has checked them.</div>
-</section>
+<p class="note">Of 300 lines of Japanese and English conversation, 20 (6.7%) had errors in meaning. Said another way, those 20 came across 54 times out of 60 (90%).<br>Text input to version 0.9.9, with the two preceding lines as context. Rewording and judging by AI. Conversations: <a href="https://github.com/tsuruoka-lab/BSD">Business Scene Dialogue</a></p>
 </main>
 <div class="end">
   <p class="big">Keep talking.</p>
   <a class="get" href="https://github.com/illbouze1994/penelope/releases/latest">Download</a>
-  <p>Windows 10 or 11 (64-bit, AVX2), Mac (Apple Silicon, macOS 14.2 or later), Linux (experimental). 8 GB of memory or more. Penelope is not signed yet, so Windows and Mac show a warning the first time you open it. The Mac version has had little testing, and we have not tried a conversation with a real microphone on it.</p>
+  <p>Windows 10 or 11 (64-bit, AVX2), Mac (Apple Silicon, macOS 14.2 or later), Linux (experimental). 8 GB of memory or more.</p>
   <footer><span>ILBZ-0001</span><span>Built with PLaMo</span><a href="https://github.com/illbouze1994/penelope/blob/main/README.md">How to use it</a><a href="https://github.com/illbouze1994/penelope/blob/main/LICENSE">Apache License 2.0</a><a href="https://github.com/sponsors/illbouze1994">Support development</a></footer>
 </div>
-<script>
-// 動きを減らす設定の人には自動で再生せず、点線の出ている場面で止めておく
-{const v=document.querySelector('video');if(matchMedia('(prefers-reduced-motion:reduce)').matches)v.currentTime=9;else v.play().catch(()=>{})}
-</script>
 </body>
 </html>
