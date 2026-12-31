@@ -57,7 +57,7 @@ impl Look {
 #[cfg(test)] mod t { use super::*;
     #[test] fn auto() {
         let of = |v: &[&str]| { let mut l = Look::default(); for n in v { l.meet(n) } assert!(l.warn().is_empty(), "{:?}", l.warn()); v.iter().map(|n| l.color(n).to_string()).collect::<Vec<_>>() };
-        let a = of(&["あ", "い", "う", "え", "お", "か", "き"]); assert_eq!(a.iter().collect::<std::collections::HashSet<_>>().len(), 7); assert_eq!(of(&["う"]), of(&["う"])); assert_eq!(of(&["Ken", "Anna"])[0], of(&["Ken"])[0]);
+        let a = of(&["あ", "い", "う", "え", "お", "か", "き"]); assert_eq!(a.iter().collect::<std::collections::HashSet<_>>().len(), 7); assert_eq!(of(&["う"]), of(&["う"])); assert_eq!(of(&["Mori", "Anna"])[0], of(&["Mori"])[0]);
         for c in NAMES { assert!(!near(c, "#00ff00") && GROUND.iter().all(|g| !dim(c, g)), "{c}") }
         assert!(include_str!("web/style.css").contains(GROUND[0]) && include_str!("web/style.css").contains(GROUND[1])) }
     #[test] fn keyed() { let mut l = Look::default(); for n in ["い", "う"] { l.meet(n) } let u = l.color("う").to_string();

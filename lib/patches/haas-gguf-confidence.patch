@@ -1,0 +1,359 @@
+diff --git a/ondevice/gguf/src/decoder.cpp b/ondevice/gguf/src/decoder.cpp
+index f0cb49f..75336f5 100644
+--- a/ondevice/gguf/src/decoder.cpp
++++ b/ondevice/gguf/src/decoder.cpp
+@@ -316,8 +316,18 @@ struct TDTDecoder::Impl {
+         if (label == hp.blank_id && duration == 0) duration = 1;
+     }
+ 
++    // Log probability of `label` under the softmax over the labels and blank, for the joint
++    // output still in ws.logits.
++    float log_prob(int label) const {
++        const int n_labels = m.hp.blank_id + 1;
++        const float top = *std::max_element(ws.logits.begin(), ws.logits.begin() + n_labels);
++        double sum = 0.0;
++        for (int i = 0; i < n_labels; ++i) sum += std::exp((double)(ws.logits[i] - top));
++        return (float)((double)(ws.logits[label] - top) - std::log(sum));
++    }
++
+     void decode_chunk(const float *projected, int frames, std::vector<int> &labels,
+-                      std::vector<std::vector<float>> *trace) {
++                      std::vector<std::vector<float>> *trace, std::vector<float> *log_probs) {
+         if (frames <= 0) return;
+         const Hparams &hp = m.hp;
+         int last_time = -1, repeats = 0, t = time_jump;
+@@ -332,6 +342,7 @@ struct TDTDecoder::Impl {
+             }
+             if (label == hp.blank_id) continue;  // t ran past the end
+             labels.push_back(label);
++            if (log_probs) log_probs->push_back(log_prob(label));
+             repeats = last_time == label_time ? repeats + 1 : 1;
+             last_time = label_time;
+             if (repeats > kRunawayLabels)
+@@ -351,15 +362,15 @@ TDTDecoder::TDTDecoder(const Model &model, const std::vector<float> &mode_vec, c
+ TDTDecoder::~TDTDecoder() = default;
+ 
+ void TDTDecoder::decode_chunk(const float *projected, int frames, std::vector<int> &out_tokens,
+-                              std::vector<std::vector<float>> *logits_trace) {
+-    impl_->decode_chunk(projected, frames, out_tokens, logits_trace);
++                              std::vector<std::vector<float>> *logits_trace, std::vector<float> *log_probs) {
++    impl_->decode_chunk(projected, frames, out_tokens, logits_trace, log_probs);
+ }
+ 
+ std::vector<int> greedy_decode(const Model &m, const std::vector<float> &projected, int frames,
+                                const std::vector<float> &mode_vec, const BoostingTree *boost,
+-                               std::vector<std::vector<float>> *trace) {
++                               std::vector<std::vector<float>> *trace, std::vector<float> *log_probs) {
+     TDTDecoder dec(m, mode_vec, boost);
+     std::vector<int> labels;
+-    dec.decode_chunk(projected.data(), frames, labels, trace);
++    dec.decode_chunk(projected.data(), frames, labels, trace, log_probs);
+     return labels;
+ }
+diff --git a/ondevice/gguf/src/decoder.h b/ondevice/gguf/src/decoder.h
+index 9ad0e10..7304316 100644
+--- a/ondevice/gguf/src/decoder.h
++++ b/ondevice/gguf/src/decoder.h
+@@ -23,9 +23,11 @@ public:
+     ~TDTDecoder();
+ 
+     // Decode `frames` encoder-projected frames starting at `projected` ([frames][joint_hidden]).
+-    // Appends emitted token ids to `out_tokens` (and optional joint logits to `logits_trace`).
++    // Appends emitted token ids to `out_tokens` (and optional joint logits to `logits_trace`, and each
++    // token's log probability among the labels, before boosting, to `log_probs`).
+     void decode_chunk(const float *projected, int frames, std::vector<int> &out_tokens,
+-                      std::vector<std::vector<float>> *logits_trace = nullptr);
++                      std::vector<std::vector<float>> *logits_trace = nullptr,
++                      std::vector<float> *log_probs = nullptr);
+ 
+ private:
+     struct Impl;
+@@ -37,4 +39,5 @@ private:
+ std::vector<int> greedy_decode(const Model &model, const std::vector<float> &projected, int frames,
+                                const std::vector<float> &mode_vec,
+                                const BoostingTree *boost = nullptr,
+-                               std::vector<std::vector<float>> *logits_trace = nullptr);
++                               std::vector<std::vector<float>> *logits_trace = nullptr,
++                               std::vector<float> *log_probs = nullptr);
+diff --git a/ondevice/gguf/src/main.cpp b/ondevice/gguf/src/main.cpp
+index 1012d51..b3d7016 100644
+--- a/ondevice/gguf/src/main.cpp
++++ b/ondevice/gguf/src/main.cpp
+@@ -40,6 +40,7 @@
+ #include "mel.h"
+ #include "model.h"
+ #include "npy.h"
++#include "text.h"
+ #include "tokenizer.h"
+ #include "wav.h"
+ 
+@@ -59,6 +60,7 @@ struct Options {
+     bool stream = false;
+     bool stream_stdin = false;
+     bool live_stdin = false;
++    bool confidence = false;  // --live-stdin --method draft: how sure each character is
+     std::string method;  // --live-stdin: "stream" (default) or "draft"
+     std::optional<double> pause_seconds, max_phrase_seconds;
+     int stream_chunk = -1;  // -1 = model default
+@@ -86,6 +88,8 @@ void usage() {
+                  "  --stream-stdin       live incremental streaming over stdin (uint32 sample_count + float32 PCM frames at the model's sample rate; 0 = flush)\n"
+                  "  --live-stdin         live transcription phrase by phrase over stdin (framed as --stream-stdin); prints\n"
+                  "                       \"committed<TAB>draft\" after every frame\n"
++                 "  --confidence         --live-stdin --method draft: a third field on each line but the last, how sure the\n"
++                 "                       characters new on that line are: \"count:log probability in thousandths\", for each run\n"
+                  "  --method M           --live-stdin method: stream (models with streaming) or draft (any model) (default: stream)\n"
+                  "  --pause S            --live-stdin: seconds of silence that end a phrase (default: %.1f)\n"
+                  "  --max-phrase S       --live-stdin: longest phrase in seconds (default: %.0f for stream, %.0f for draft)\n"
+@@ -171,6 +175,8 @@ Options parse(int argc, char **argv) {
+             o.stream_stdin = true;
+         } else if (a == "--live-stdin") {
+             o.live_stdin = true;
++        } else if (a == "--confidence") {
++            o.confidence = true;
+         } else if (a == "--method") {
+             o.method = value();
+             live::parse_method(o.method);
+@@ -218,6 +224,7 @@ Options parse(int argc, char **argv) {
+     } else if (!o.method.empty() || o.pause_seconds || o.max_phrase_seconds) {
+         throw std::runtime_error("--method, --pause and --max-phrase are for --live-stdin");
+     }
++    if (o.confidence && o.method != "draft") throw std::runtime_error("--confidence is for --live-stdin --method draft");
+     if (!o.dump.empty()) {
+         if (o.stream || o.live_stdin) throw std::runtime_error("--dump is only supported for offline transcription");
+         if (!std::filesystem::is_directory(o.dump)) throw std::runtime_error("--dump " + o.dump + ": no such directory");
+@@ -317,12 +324,36 @@ std::vector<std::pair<size_t, size_t>> split_at_quiet_points(const std::vector<f
+ 
+ struct Run {
+     std::string text;
++    std::vector<float> log_probs;  // one per character of `text`, if asked for
+     double mel_ms = 0, encoder_ms = 0, decoder_ms = 0;
+ };
+ 
++// Log probabilities for the characters of `text`, which the vocabulary may have rewritten, from
++// those of `plain`: characters `plain` does not have get 0 (they are the vocabulary's own).
++std::vector<float> carry_log_probs(const std::string &plain, const std::vector<float> &log_probs,
++                                   const std::string &text) {
++    if (text == plain) return log_probs;
++    const std::u32string a = txt::utf8_to_u32(plain), b = txt::utf8_to_u32(text);
++    std::vector<float> out(b.size(), 0.0f);
++    if (a.size() != log_probs.size()) return out;
++    // The longest common subsequence.
++    const size_t w = b.size() + 1;
++    std::vector<int> best((a.size() + 1) * w, 0);
++    for (size_t i = a.size(); i-- > 0;)
++        for (size_t j = b.size(); j-- > 0;)
++            best[i * w + j] = a[i] == b[j] ? best[(i + 1) * w + j + 1] + 1
++                                           : std::max(best[(i + 1) * w + j], best[i * w + j + 1]);
++    for (size_t i = 0, j = 0; i < a.size() && j < b.size();) {
++        if (a[i] == b[j]) out[j++] = log_probs[i++];
++        else if (best[(i + 1) * w + j] >= best[i * w + j + 1]) ++i;
++        else ++j;
++    }
++    return out;
++}
++
+ Run transcribe_offline_chunk(Model &model, const std::vector<float> &audio, const std::vector<float> &mode_vec,
+                              const std::vector<float> &film, const Vocabulary *vocab,
+-                             const BoostingTree *boost, const std::string &dump_prefix) {
++                             const BoostingTree *boost, const std::string &dump_prefix, bool confidence) {
+     Run r;
+     const bool dump = !dump_prefix.empty();
+     auto t0 = std::chrono::steady_clock::now();
+@@ -336,13 +367,16 @@ Run transcribe_offline_chunk(Model &model, const std::vector<float> &audio, cons
+ 
+     t0 = std::chrono::steady_clock::now();
+     std::vector<std::vector<float>> trace;
++    std::vector<float> log_probs;
+     const std::vector<int> ids =
+-        greedy_decode(model, enc.projected, enc.frames, mode_vec, nullptr, dump ? &trace : nullptr);
+-    const std::string plain = detokenize(model, ids);
++        greedy_decode(model, enc.projected, enc.frames, mode_vec, nullptr, dump ? &trace : nullptr,
++                      confidence ? &log_probs : nullptr);
++    const std::string plain = detokenize(model, ids, &log_probs, confidence ? &r.log_probs : nullptr);
+     if (vocab && boost) {
+         const std::vector<int> bids = greedy_decode(model, enc.projected, enc.frames, mode_vec, boost, nullptr);
+         r.text = choose_boosted(plain, detokenize(model, bids), audio.data(), audio.size(),
+                                 model.hp.sample_rate, *vocab);
++        if (confidence) r.log_probs = carry_log_probs(plain, r.log_probs, r.text);
+     } else {
+         r.text = plain;
+     }
+@@ -365,13 +399,13 @@ Run transcribe_offline_chunk(Model &model, const std::vector<float> &audio, cons
+ 
+ Run transcribe_offline(Model &model, const std::vector<float> &audio, const std::vector<float> &mode_vec,
+                        const std::vector<float> &film, const Vocabulary *vocab, const BoostingTree *boost,
+-                       double chunk_seconds, const std::string &dump_prefix) {
++                       double chunk_seconds, const std::string &dump_prefix, bool confidence = false) {
+     if (!(chunk_seconds > 0.0 && chunk_seconds <= 300.0))
+         throw std::runtime_error("--chunk-seconds must be in (0, 300]");
+     const size_t sr = (size_t)model.hp.sample_rate;
+     const size_t chunk = (size_t)(chunk_seconds * sr);
+     if (audio.size() <= chunk)
+-        return transcribe_offline_chunk(model, audio, mode_vec, film, vocab, boost, dump_prefix);
++        return transcribe_offline_chunk(model, audio, mode_vec, film, vocab, boost, dump_prefix, confidence);
+     if (!dump_prefix.empty())
+         throw std::runtime_error("--dump requires audio within a single chunk (increase --chunk-seconds or split first)");
+ 
+@@ -381,8 +415,9 @@ Run transcribe_offline(Model &model, const std::vector<float> &audio, const std:
+     for (const auto &[a, b] : ranges) {
+         if ((int)(b - a) < 2 * model.hp.hop_length) continue;
+         std::vector<float> slice(audio.begin() + (std::ptrdiff_t)a, audio.begin() + (std::ptrdiff_t)b);
+-        const Run part = transcribe_offline_chunk(model, slice, mode_vec, film, vocab, boost, "");
++        const Run part = transcribe_offline_chunk(model, slice, mode_vec, film, vocab, boost, "", confidence);
+         total.text += part.text;
++        total.log_probs.insert(total.log_probs.end(), part.log_probs.begin(), part.log_probs.end());
+         total.mel_ms += part.mel_ms;
+         total.encoder_ms += part.encoder_ms;
+         total.decoder_ms += part.decoder_ms;
+@@ -582,6 +617,19 @@ void print_line(const std::string &line) {
+     std::fflush(stdout);
+ }
+ 
++// "count:thousandths" for each run of equal values, separated by spaces.
++std::string runs(const std::vector<float> &log_probs) {
++    std::string out;
++    for (size_t i = 0; i < log_probs.size();) {
++        const long value = std::lround(std::max(log_probs[i], -99.0f) * 1000.0f);
++        size_t end = i + 1;
++        while (end < log_probs.size() && std::lround(std::max(log_probs[end], -99.0f) * 1000.0f) == value) ++end;
++        out += (out.empty() ? "" : " ") + std::to_string(end - i) + ":" + std::to_string(value);
++        i = end;
++    }
++    return out;
++}
++
+ void print_stats(const char *label, double seconds, const Run &r) {
+     const double compute_ms = r.mel_ms + r.encoder_ms + r.decoder_ms;
+     std::fprintf(stderr, "%s: audio %.2f s | mel %.1f ms | encoder %.1f ms | decoder %.1f ms | RTFx %.1f\n", label,
+@@ -631,16 +679,20 @@ class LivePhraseStream : public live::LiveStream {
+ // Live transcription phrase by phrase over stdin (read_stdin_frames), as haas_asr.LiveSession.
+ // After every frame, prints one line: the committed text, a tab, and the current draft
+ // (empty for the stream method), with line breaks and tabs in the texts printed as spaces.
+-// Prints the final transcript last.
++// Prints the final transcript last. With `confidence` (draft method), every line but the last
++// gets a third field: for the text of the phrases committed or drafted since the last line, in
++// reading order, runs of characters and their log probability in thousandths ("3:-12 1:-870").
+ void run_live_stdin(Model &model, const std::vector<float> &mode_vec, const std::vector<float> &film,
+                     const Vocabulary *vocab, const BoostingTree *boost, StreamingWindow win, live::Method method,
+-                    const live::PhraseConfig &phrases, double chunk_seconds) {
++                    const live::PhraseConfig &phrases, double chunk_seconds, bool confidence) {
+     Run totals;
++    std::vector<float> fresh;  // of the texts read since the last line
+     auto read = [&](const std::vector<float> &audio) -> std::string {
+         // Too short for two mel frames (a tail at the end of the stream, say): no text, as
+         // the streaming and long-form paths skip such pieces.
+         if (audio.size() < 2 * (size_t)model.hp.hop_length) return "";
+-        const Run r = transcribe_offline(model, audio, mode_vec, film, vocab, boost, chunk_seconds, "");
++        const Run r = transcribe_offline(model, audio, mode_vec, film, vocab, boost, chunk_seconds, "", confidence);
++        fresh.insert(fresh.end(), r.log_probs.begin(), r.log_probs.end());
+         totals.mel_ms += r.mel_ms;
+         totals.encoder_ms += r.encoder_ms;
+         totals.decoder_ms += r.decoder_ms;
+@@ -658,7 +710,10 @@ void run_live_stdin(Model &model, const std::vector<float> &mode_vec, const std:
+         session.push(samples, count);
+         received += count;
+         while (session.step()) {}
+-        print_line(one_line(session.text(), "\n\r\t") + "\t" + one_line(session.draft(), "\n\r\t"));
++        std::string line = one_line(session.text(), "\n\r\t") + "\t" + one_line(session.draft(), "\n\r\t");
++        if (confidence) line += "\t" + runs(fresh);
++        fresh.clear();
++        print_line(line);
+     });
+     print_line(one_line(session.flush(), "\n\r\t"));
+     print_stats("live", (double)received / model.hp.sample_rate, totals);
+@@ -701,7 +756,7 @@ int main(int argc, char **argv) {
+             if (o.pause_seconds) phrases.pause_seconds = *o.pause_seconds;
+             phrases.max_seconds = o.max_phrase_seconds;
+             run_live_stdin(model, mode_vec, film, vocab.get(), boost.get(), stream_win, method, phrases,
+-                           o.chunk_seconds);
++                           o.chunk_seconds, o.confidence);
+             return 0;
+         }
+         if (o.stream) stream_win = resolve_stream_window(model, o.stream_chunk, o.stream_right);
+diff --git a/ondevice/gguf/src/tokenizer.cpp b/ondevice/gguf/src/tokenizer.cpp
+index 9dd8103..e2d0e08 100644
+--- a/ondevice/gguf/src/tokenizer.cpp
++++ b/ondevice/gguf/src/tokenizer.cpp
+@@ -4,6 +4,7 @@
+ // punctuation mark of the vocabulary and strips the ends.
+ #include "tokenizer.h"
+ 
++#include <algorithm>
+ #include <cstddef>
+ #include <cstdlib>
+ #include <string>
+@@ -39,17 +40,29 @@ bool is_space(const std::string &c) {
+ 
+ }  // namespace
+ 
+-std::string detokenize(const Model &m, const std::vector<int> &ids) {
++std::string detokenize(const Model &m, const std::vector<int> &ids, const std::vector<float> *log_probs,
++                       std::vector<float> *char_log_probs) {
+     using txt::BYTE, txt::CONTROL, txt::UNKNOWN;
+     std::string text, bytes;
+-    for (int id : ids) {
++    const bool scored = log_probs && char_log_probs && log_probs->size() == ids.size();
++    std::vector<float> scores;  // one per character of `text`
++    float byte_score = 0.0f;
++    auto score = [&](float value) {
++        if (scored) scores.resize(characters(text).size(), value);
++    };
++    for (size_t n = 0; n < ids.size(); ++n) {
++        const int id = ids[n];
++        const float value = scored ? (*log_probs)[n] : 0.0f;
+         const int type = m.token_types[id];
+         if (type == BYTE) {
+             bytes += (char)std::strtol(m.pieces[id].substr(3, 2).c_str(), nullptr, 16);  // "<0xNN>"
++            byte_score = std::min(byte_score, value);
+             continue;
+         }
+         text += txt::valid_utf8(bytes);
+         bytes.clear();
++        score(byte_score);
++        byte_score = 0.0f;
+         if (type == UNKNOWN) {
+             text += UNKNOWN_SURFACE;
+         } else if (type != CONTROL) {
+@@ -57,8 +70,10 @@ std::string detokenize(const Model &m, const std::vector<int> &ids) {
+             replace_all(piece, txt::kWordStart, " ");
+             text += piece;
+         }
++        score(value);
+     }
+     text += txt::valid_utf8(bytes);
++    score(byte_score);
+ 
+     const std::vector<std::string> chars = characters(text), punct = characters(m.no_space_before);
+     auto is_punct = [&](const std::string &c) {
+@@ -67,11 +82,16 @@ std::string detokenize(const Model &m, const std::vector<int> &ids) {
+         return false;
+     };
+     std::vector<std::string> kept;
++    std::vector<float> kept_scores;
+     for (size_t i = 0; i < chars.size(); ++i)
+-        if (!(is_space(chars[i]) && i + 1 < chars.size() && is_punct(chars[i + 1]))) kept.push_back(chars[i]);
++        if (!(is_space(chars[i]) && i + 1 < chars.size() && is_punct(chars[i + 1]))) {
++            kept.push_back(chars[i]);
++            if (scored) kept_scores.push_back(scores[i]);
++        }
+     size_t first = 0, last = kept.size();
+     while (first < last && is_space(kept[first])) ++first;
+     while (last > first && is_space(kept[last - 1])) --last;
++    if (scored) char_log_probs->assign(kept_scores.begin() + (std::ptrdiff_t)first, kept_scores.begin() + (std::ptrdiff_t)last);
+     std::string out;
+     for (size_t i = first; i < last; ++i) out += kept[i];
+     return out;
+diff --git a/ondevice/gguf/src/tokenizer.h b/ondevice/gguf/src/tokenizer.h
+index fdce565..8f2eb2d 100644
+--- a/ondevice/gguf/src/tokenizer.h
++++ b/ondevice/gguf/src/tokenizer.h
+@@ -6,4 +6,8 @@
+ 
+ #include "model.h"
+ 
+-std::string detokenize(const Model &model, const std::vector<int> &ids);
++// With `log_probs` (one per id), `char_log_probs` gets one value per character of the text: that
++// of the piece it came from (the lowest, for a character made of several byte pieces).
++std::string detokenize(const Model &model, const std::vector<int> &ids,
++                       const std::vector<float> *log_probs = nullptr,
++                       std::vector<float> *char_log_probs = nullptr);

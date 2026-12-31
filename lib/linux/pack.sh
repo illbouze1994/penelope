@@ -8,6 +8,7 @@ export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(git -c safe.directory='*' -C "$R
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; R=$T/root; A=$R/usr/lib/$N; D=$R/usr/share/doc/$N; S=$ROOT/lib/sherpa-linux/sherpa_onnx/lib
 # 中身
 mkdir -p "$A"/models/{sense,parakeet,parakeet3,e5} "$D" "$R"/usr/bin "$R"/usr/share/applications "$R"/usr/share/icons/hicolor/{scalable,256x256}/apps
+grep -q -a -- --confidence "$L/haas/build/haas-gguf" || { echo "haas-gguf に patches/haas-gguf-confidence.patch が当たっていません" >&2; exit 1; }
 install -m755 "$ROOT/rs/target-gtk/release/dokushokai" "$A/penelope"; install -m755 "$L/haas/build/haas-gguf" "$A/"; install -m644 "$S/libonnxruntime.so" "$S/libsherpa-onnx-c-api.so" "$A/"; strip "$A/penelope" "$A/haas-gguf"
 install -m644 "$P/vad.onnx" "$A/models/"; for m in sense parakeet parakeet3; do install -m644 "$P/$m/tokens.txt" "$A/models/$m/"; done; install -m644 "$P/e5/model.json" "$A/models/e5/"
 cp -r "$ROOT/lib/mac/licenses" "$D/Licenses"; python3 "$ROOT/lib/mac/lic.py" x86_64-unknown-linux-gnu "$D/Licenses/Rust crates.txt" gtk >/dev/null

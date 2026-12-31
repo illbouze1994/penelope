@@ -212,16 +212,16 @@ impl App {
         loop {
             let Some((mut x, mut end, mut early)) = next.take().or_else(|| rx.recv().ok()) else { break }; parts += 1; while let Ok(y) = rx.try_recv() { (x, end, early) = y; parts += 1 }
             let t0 = Instant::now(); let r = { let mut e = self.ear.lock().unwrap(); let _g = self.gate.lock(); e.hear(&x) };
-            let (mut bit, doubt) = match r { Ok(t) => t, Err(e) => { self.put("errors.jsonl", &e.to_string()); self.say(Ev { state: "failed".into(), text: miss(&self.lang).into(), out: miss(&ev.to).into(), ..ev.clone() }); half = None; continue } };
+            let (mut bit, mut doubt) = match r { Ok(t) => t, Err(e) => { self.put("errors.jsonl", &e.to_string()); self.say(Ev { state: "failed".into(), text: miss(&self.lang).into(), out: miss(&ev.to).into(), ..ev.clone() }); half = None; continue } };
             // 短い声は化けやすいので、二つ目の耳が相づちだと言えばそちらを採る
-            let mut alt = None; if !early && x.len() < 16000 * 14 / 10 { let a = self.second(&x); if fixup::nod(&a) && self.lang == "ja" { bit = a.clone() } else if self.lang == "ja" && x.len() < 16000 * 12 / 10 && fixup::alike(&bit, &a) < 0.3 { self.put("dropped.jsonl", &(&bit, &a)); continue } alt = Some(a) } // 二つの耳が全く違うなら、字幕にしない
+            let mut alt = None; if !early && x.len() < 16000 * 14 / 10 { let a = self.second(&x); if fixup::nod(&a) && self.lang == "ja" { bit = a.clone(); doubt.clear() } else if self.lang == "ja" && x.len() < 16000 * 12 / 10 && fixup::alike(&bit, &a) < 0.3 { self.put("dropped.jsonl", &(&bit, &a)); continue } alt = Some(a) } // 二つの耳が全く違うなら、字幕にしない
             let heard = Instant::now(); if !bit.chars().any(char::is_alphanumeric) { continue }
             // 自分の話の途中の相づちは、字幕にしない
             if self.lang == "ja" && fixup::nod(&bit) && self.recent(1, |_| true).first().is_some_and(|e| e.who == self.name) { continue }
             if head.is_none() && soft.as_ref().is_some_and(|_| fixup::follows(&bit, &self.lang)) { head = soft.take(); (ev, prev) = pick(&head, None) } else { soft = None }
             let text = head.as_ref().map_or(bit.clone(), |c| lang::join(&c.text, &bit, &self.lang)); let old: Ev = last.as_ref().map_or(ev.clone(), |l| l.0.clone());
             // つないだ文では、前の分にある同じ語の数だけ番号がずれる
-            let unsure: Vec<_> = { let had: Vec<String> = head.as_ref().map_or(vec![], |c| c.text.split_whitespace().map(ear::bare).collect()); head.iter().flat_map(|c| c.ev.unsure.clone()).chain(doubt.into_iter().map(|(w, n)| { let k = had.iter().filter(|x| **x == w).count(); (w, n + k) })).collect() };
+            let unsure: Vec<_> = if ear::solid(&self.lang) { let off = text.len().saturating_sub(bit.trim().len()); head.iter().flat_map(|c| c.ev.unsure.clone()).chain(doubt.into_iter().filter_map(|(w, n)| { let at = off + ear::spots(bit.trim(), &w).nth(n)?; let k = ear::spots(&text, &w).take_while(|x| *x < at).count(); Some((w, k)) })).collect() } else { let had: Vec<String> = head.as_ref().map_or(vec![], |c| c.text.split_whitespace().map(ear::bare).collect()); head.iter().flat_map(|c| c.ev.unsure.clone()).chain(doubt.into_iter().map(|(w, n)| { let k = had.iter().filter(|x| **x == w).count(); (w, n + k) })).collect() };
             half = Some(ev.clone()); self.say(Ev { state: "hearing".into(), text: text.clone(), plain: String::new(), unsure: vec![], ..old.clone() }); if let Ok(y) = rx.try_recv() { next = Some(y); continue } // もっと新しい声が来ていれば、古い分は訳さない
             let (p, out, bad) = if old.text == text && last.is_some() { *first.lock().unwrap() = None; let l = last.take().unwrap(); (l.1, l.0.out, l.2) } else {
                 // 訳は、できた所から字幕に出す。前に出した訳より短いうちは出さない

@@ -146,7 +146,7 @@ fn probe(d: &Path, m: &Model) -> Result<String> {
 pub fn probed(t: &Path, d: &Path) -> Result<()> {
     let m: Model = serde_json::from_slice(&std::fs::read(t)?)?; let r = (|| -> Result<String> {
         if m.mt() { let k = crate::mt::Mt::load(m.main(d), 4, Default::default(), &m.kind)?; let r = k.ask(k.prompt("The weather is nice today, so let's take a walk.", &[], "en", "ja", &[], &Default::default()), "", None)?; anyhow::ensure!(!r.is_empty(), "{}", l("訳が出ませんでした", "It produced no translation")); return Ok(format!("{} {}", l("試した訳:", "Test:"), r.chars().take(60).collect::<String>())) }
-        let x: Vec<f32> = (0..32000).map(|i| (i as f32 * 0.05).sin() * 0.05).collect(); if m.kind == "haas" { let e = std::env::current_exe()?.with_file_name(if cfg!(windows) { "haas-gguf.exe" } else { "haas-gguf" }); crate::ear::Haas::new(e, m.main(d), "".into(), vec![], 4)?.hear(&x)?; } else { crate::ear::Onnx::open(d, &m, "en", 4)?.hear(&x); } Ok(String::new())
+        let x: Vec<f32> = (0..32000).map(|i| (i as f32 * 0.05).sin() * 0.05).collect(); if m.kind == "haas" { let e = std::env::current_exe()?.with_file_name(if cfg!(windows) { "haas-gguf.exe" } else { "haas-gguf" }); crate::ear::Haas::new(e, m.main(d), "".into(), vec![], "", 4)?.hear(&x)?; } else { crate::ear::Onnx::open(d, &m, "en", 4)?.hear(&x); } Ok(String::new())
     })(); let ok = r.is_ok(); std::fs::write(t.with_extension("out"), r.unwrap_or_else(|e| format!("{e:#}")))?; std::process::exit(!ok as i32)
 }
 /// 動かし方を決める。読み込むだけでプログラムが動くことのない形式だけを通す

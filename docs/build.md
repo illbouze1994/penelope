@@ -10,6 +10,7 @@ Linux（x86-64）の上で、Linux版、Windows版、Mac版（Apple Silicon）�
    - sherpa-onnx は、PyPI の `sherpa-onnx-core` 2.0.4 の wheel の中の `sherpa_onnx/lib`。Pythonは動かさない。
 2. **haas-gguf**（日本語の聞き取りの子プロセス）: https://github.com/third-intelligence/haas-asr の `e8764a8b01a3db66b1260eb43b424c3a3536828a`、`ondevice/gguf`。
    - `cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --target haas-gguf`。BLAS、CUDA、Vulkan は切る。ggml 1.2.0 は CMake が照合値を確かめて取ってくる。
+   - 組み立てる前に、haas-asr の一番上で `git apply lib/patches/haas-gguf-confidence.patch`。引数 `--confidence` を付けたときだけ、文字ごとの確かさを3つ目の欄に出す。聞き取る文は変わらない。アプリはこの引数を使うので、当てていないものは動かない。
    - Windows: `-DCMAKE_TOOLCHAIN_FILE=lib/mingw.cmake -DCMAKE_EXE_LINKER_FLAGS="-static lib/utf8.res"`。`utf8.res` は `x86_64-w64-mingw32-windres lib/utf8.rc -O coff -o lib/utf8.res`。
    - Mac: `patches/haas-gguf-mac.patch` を当て、`-DCMAKE_TOOLCHAIN_FILE=lib/mac/arm.cmake`。
    - 取ってきた ggml（`build/_deps/ggml-src`）に `patches/ggml-1.2.0-haas-gguf.patch` を当ててから組み立てる（待ち合わせの直しなど、lib/sys と同じ内容）。

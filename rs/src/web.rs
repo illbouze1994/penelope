@@ -69,12 +69,18 @@ async fn share(State((a, k)): S, Form(f): Form<HashMap<String, String>>) -> Html
 fn later(a: &App) -> String { format!("<p>{}</p><label class=ui><input type=checkbox name=on hx-post=/later hx-trigger=change hx-swap=none{}> {}</label>", l("あとの話を聞いて初めて意味がわかる発言があります。自分の発言を、そのあとの話も見て訳し直し、訳が変わったときは「もしかすると」と添えて出します。元の訳は残ります。見直すのは6つ前、40秒前までの自分の発言です。だれも話していない間に行うので、いまの字幕は遅れません。", "Some lines only make sense once you hear what comes next. Penelope translates your earlier lines again with what was said later, and when the translation changes, it adds the new one after \"Maybe\". The first translation stays. It looks back up to 6 lines and 40 seconds, only at your own lines. It works while nobody is waiting for a translation, so current subtitles are not delayed."), if a.stay.load(SeqCst) { "" } else { " checked" }, l("あとの話で、前の訳を見直す", "Review earlier translations")) }
 async fn review(State((a, _)): S, Form(f): Form<HashMap<String, String>>) -> StatusCode { let stay = !f.contains_key("on"); a.stay.store(stay, SeqCst); let mut s = crate::start::Set::load(&a.dir); s.stay = stay; if s.save(&a.dir).is_ok() { StatusCode::NO_CONTENT } else { StatusCode::INTERNAL_SERVER_ERROR } }
 /// 聞き違いかもしれない語に印を付けるか。選ぶとすぐ効く
-fn doubts(a: &App) -> String { format!("<p>{}</p><label class=ui><input type=checkbox name=on hx-post=/doubts hx-trigger=change hx-swap=none{}> {}</label>", l("聞き取りに自信がない語に、点線の下線を付けます。自分の発言に付いていて、違っていたら、そのまま言い直してください。いまは、英語をおすすめのモデルで聞き取ったときだけ付きます。印の付いた語が正しいことも、印のない語が間違っていることもあります。", "Words that Penelope is not sure it heard correctly get a dotted underline. If one of your own words is wrong, just say it again. For now this works only for English with the recommended speech model. An underlined word can still be right, and a word with no underline can still be wrong."), if a.trust.load(SeqCst) { "" } else { " checked" }, l("聞き違いかもしれない語に印を付ける", "Mark words that may be misheard")) }
+fn doubts(a: &App) -> String { format!("<p>{}</p><label class=ui><input type=checkbox name=on hx-post=/doubts hx-trigger=change hx-swap=none{}> {}</label>", l("聞き取りに自信がない語に、点線の下線を付けます。自分の発言に付いていて、違っていたら、そのまま言い直してください。付くのは、日本語、英語、ヨーロッパの15の言葉を、おすすめのモデルで聞き取ったときです。印の付いた語が正しいことも、印のない語が間違っていることもあります。", "Words that Penelope is not sure it heard correctly get a dotted underline. If one of your own words is wrong, just say it again. This works for Japanese, English and 15 European languages with the recommended speech models. An underlined word can still be right, and a word with no underline can still be wrong."), if a.trust.load(SeqCst) { "" } else { " checked" }, l("聞き違いかもしれない語に印を付ける", "Mark words that may be misheard")) }
 async fn doubt(State((a, _)): S, Form(f): Form<HashMap<String, String>>) -> StatusCode { let trust = !f.contains_key("on"); a.trust.store(trust, SeqCst); a.changed.send_modify(|v| *v += 1); let mut s = crate::start::Set::load(&a.dir); s.trust = trust; if s.save(&a.dir).is_ok() { StatusCode::NO_CONTENT } else { StatusCode::INTERNAL_SERVER_ERROR } }
 /// 話したままの文。聞き違いかもしれない語に下線を付ける
 fn spoken(a: &App, e: &Ev, t: &str) -> String {
-    if e.unsure.is_empty() || a.trust.load(SeqCst) { return esc(t) } let mut n: HashMap<String, usize> = HashMap::new();
-    t.split(' ').map(|w| { let b = crate::ear::bare(w); let k = n.entry(b.clone()).or_insert(0); let hit = !b.is_empty() && e.unsure.iter().any(|u| u.0 == b && u.1 == *k); *k += 1; if hit { format!("<u title='{}'>{}</u>", l("聞き違いかもしれません", "May be misheard"), esc(w)) } else { esc(w) } }).collect::<Vec<_>>().join(" ")
+    if e.unsure.is_empty() || a.trust.load(SeqCst) { return esc(t) } let mark = |w: &str| format!("<u title='{}'>{}</u>", l("聞き違いかもしれません", "May be misheard"), esc(w));
+    if crate::ear::solid(&e.lang) {
+        // 整えた文では、同じ字の並びの数が変わっていると、どれのことか決まらない
+        let mut v: Vec<(usize, usize)> = e.unsure.iter().filter(|u| t == e.text || crate::ear::spots(t, &u.0).count() == crate::ear::spots(&e.text, &u.0).count()).filter_map(|u| crate::ear::spots(t, &u.0).nth(u.1).map(|i| (i, i + u.0.len()))).collect(); v.sort();
+        let (mut o, mut i) = (String::new(), 0); for (a, b) in v { if a >= i { o += &esc(&t[i..a]); o += &mark(&t[a..b]); i = b } } return o + &esc(&t[i..])
+    }
+    let mut n: HashMap<String, usize> = HashMap::new();
+    t.split(' ').map(|w| { let b = crate::ear::bare(w); let k = n.entry(b.clone()).or_insert(0); let hit = !b.is_empty() && e.unsure.iter().any(|u| u.0 == b && u.1 == *k); *k += 1; if hit { mark(w) } else { esc(w) } }).collect::<Vec<_>>().join(" ")
 }
 /// 言い直しをさかのぼる深さ。選ぶとすぐ効く
 const DEEP: ([usize; 5], [u64; 5]) = ([0, 1, 3, 5, 10], [10, 25, 60, 120, 300]);
@@ -98,7 +104,13 @@ async fn record(State((a, _)): S) -> Html<String> {
     let p = { let a = a.clone(); tokio::task::spawn_blocking(move || { a.save(); a.record() }).await.ok().flatten() }; let Some(p) = p else { return Html(l("まだ会話がありません", "There is no conversation yet").into()) };
     #[cfg(windows)] if !a.test { use std::os::windows::process::CommandExt; let _ = std::process::Command::new("explorer.exe").raw_arg(format!("/select,\"{}\"", p.display())).spawn(); } #[cfg(target_os = "macos")] if !a.test { let _ = std::process::Command::new("/usr/bin/open").arg("-R").arg(&p).spawn(); } #[cfg(all(target_os = "linux", app))] if !a.test && let Some(d) = p.parent() { let d = d.to_path_buf(); std::thread::spawn(move || { let _ = std::process::Command::new("xdg-open").arg(d).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).status(); }); } Html(esc(&p.display().to_string()))
 }
-async fn fresh(State((_, k)): S) -> Html<String> { Html(match k.fresh() { Ok(()) => { crate::start::again(); shell("/setup", &format!("<main><h1>{}</h1></main>", l("開き直しています", "Restarting"))) } Err(e) => esc(&e.to_string()) }) }
+/// 開き直すまでの画面。開き直せなかったら、そこで知らせる
+fn reopening() -> String { format!("<main hx-get=/again hx-trigger='every 1s'><h1>{}</h1></main>", l("開き直しています", "Restarting")) }
+async fn again() -> Response {
+    if !crate::start::STUCK.load(SeqCst) { return StatusCode::NO_CONTENT.into_response() }
+    ([("hx-retarget", "main"), ("hx-reswap", "outerHTML")], format!("<main><h1>{}</h1><p>{}</p><p><a href=/>{}</a></p></main>", l("開き直せませんでした", "Could not restart"), l("設定は保存しました。Penelopeを終了して、もう一度開くと、新しい設定になります。いまの会話は、このまま続けられます。", "Your settings are saved. Quit Penelope and open it again to use them. You can also carry on with the current conversation."), l("字幕に戻る", "Back to subtitles"))).into_response()
+}
+async fn fresh(State((_, k)): S) -> Html<String> { Html(match k.fresh() { Ok(()) => { crate::start::again(); shell("/setup", &reopening()) } Err(e) => esc(&e.to_string()) }) }
 async fn window(State((a, _)): S) -> Html<String> {
     let mac = cfg!(target_os = "macos");
     Html(shell("/window", &format!("<main class=two><section><h1>{}</h1><p>{}</p><button hx-post=/window/open hx-swap=none>{}</button><p>{}</p><p>{}</p><iframe src='/over?sample=true'></iframe></section><section><h1>{}</h1><p>{}</p><div id=look>{}</div></section></main>", l("字幕の窓", "Subtitle window"),
@@ -124,7 +136,7 @@ fn manner(a: &App) -> String {
 }
 #[derive(Deserialize)] struct Gone { kind: String, #[serde(default)] lang: String, #[serde(default)] word: String }
 async fn forget(State((a, _)): S, Form(g): Form<Gone>) -> Html<String> { let b = a.clone(); let _ = tokio::task::spawn_blocking(move || { { let mut s = b.style.lock().unwrap(); if g.kind == "all" { s.clear() } else { s.forget(&g.kind, &g.lang, &g.word); } } b.note(); b.teach() }).await; Html(manner(&a)) }
-async fn set(State((a, _)): S, Form(f): Form<crate::start::Sheet>) -> Html<String> { let s = crate::start::Set::load(&a.dir).with(f); let e = if !s.ready() { l("名前と言葉を選んでください", "Please choose a name and a language").to_string() } else { match s.save(&a.dir) { Ok(()) => { crate::start::again(); String::new() } Err(e) => format!("{}: {e}", l("保存できませんでした", "Could not save")) } }; Html(shell("/setup", &format!("<main><h1>{}</h1></main>", if e.is_empty() { l("開き直しています", "Restarting").into() } else { esc(&e) }))) }
+async fn set(State((a, _)): S, Form(f): Form<crate::start::Sheet>) -> Html<String> { let s = crate::start::Set::load(&a.dir).with(f); let e = if !s.ready() { l("名前と言葉を選んでください", "Please choose a name and a language").to_string() } else { match s.save(&a.dir) { Ok(()) => { crate::start::again(); String::new() } Err(e) => format!("{}: {e}", l("保存できませんでした", "Could not save")) } }; Html(shell("/setup", &if e.is_empty() { reopening() } else { format!("<main><h1>{}</h1></main>", esc(&e)) })) }
 /// 行の区切りを残したまま、画面に出せる形にする
 fn lines(s: &str) -> String { s.lines().map(esc).collect::<Vec<_>>().join("\n") }
 /// 用語と言い回しの出典。規則に付いてくる NOTICE.txt の、はじめの節をそのまま出す
@@ -150,7 +162,7 @@ async fn sound(State((a, _)): S) -> Html<String> { let peak = std::mem::take(&mu
 fn ago(t: &std::sync::atomic::AtomicU64) -> u64 { crate::app::now().saturating_sub(t.load(SeqCst)) }
 #[derive(Deserialize)] struct Tongue { to: String }
 /// 話す言葉だけを替えて開き直す
-async fn tongue(State((a, _)): S, Query(t): Query<Tongue>) -> Html<String> { let mut s = crate::start::Set::load(&a.dir); if s.read.is_empty() { s.read = a.read.clone() } s.lang = t.to; let ok = s.ready() && s.save(&a.dir).is_ok(); if ok { crate::start::again() } Html(shell("/", &format!("<main><h1>{}</h1></main>", if ok { l("開き直しています", "Restarting") } else { l("保存できませんでした", "Could not save") }))) }
+async fn tongue(State((a, _)): S, Query(t): Query<Tongue>) -> Html<String> { let mut s = crate::start::Set::load(&a.dir); if s.read.is_empty() { s.read = a.read.clone() } s.lang = t.to; let ok = s.ready() && s.save(&a.dir).is_ok(); if ok { crate::start::again() } Html(shell("/", &if ok { reopening() } else { format!("<main><h1>{}</h1></main>", l("保存できませんでした", "Could not save")) })) }
 #[derive(Deserialize)] struct Join { ticket: String }
 async fn join(State((_, k)): S, Form(j): Form<Join>) -> Html<String> { Html(match k.join(&j.ticket) { Ok(()) => l("つないでいます", "Connecting").into(), Err(e) => esc(&e.to_string()) }) }
 /// 試験用。WAVを、マイクで話したときと同じ速さで聞かせる。字幕が確定するまで待って返す
@@ -193,6 +205,6 @@ pub fn parts() -> Router {
 }
 pub fn router(a: Arc<App>, k: Arc<Link>, shelf: Option<Arc<dokusho::Shelf>>) -> Router {
     let r = Router::new().route("/", get(home)).route("/connect", get(connect)).route("/code", get(code)).route("/window", get(window)).route("/window/open", post(open)).route("/over", get(overlay)).route("/next", get(next)).route("/setup", get(setup)).route("/help", get(help)).route("/books", get(books)).route("/ui", get(|State((a, _)): S, Query(u): Query<crate::start::Ui>| async move { crate::start::switch(&a.dir, &u) }))
-        .route("/later", post(review)).route("/doubts", post(doubt)).route("/peers", get(peers)).route("/mic", get(sound)).route("/look", post(relook)).route("/look/plain", post(plain)).route("/set", post(set)).route("/tongue", post(tongue)).route("/join", post(join)).route("/record", post(record)).route("/fresh", post(fresh)).route("/shared", get(context)).route("/share", post(share)).route("/depth", post(deep)).route("/manner", post(forget))
+        .route("/later", post(review)).route("/doubts", post(doubt)).route("/peers", get(peers)).route("/mic", get(sound)).route("/look", post(relook)).route("/look/plain", post(plain)).route("/set", post(set)).route("/tongue", post(tongue)).route("/join", post(join)).route("/record", post(record)).route("/fresh", post(fresh)).route("/again", get(again)).route("/shared", get(context)).route("/share", post(share)).route("/depth", post(deep)).route("/manner", post(forget))
         .merge(models()).with_state((a, k)).merge(parts()); match shelf { Some(s) => r.nest("/hon", dokusho::web::router(s)), None => r }
 }

@@ -21,12 +21,12 @@ You cannot add: files with only images (run text recognition, OCR, first), old .
 There is no way to delete an added item yet. Untick it to take it out of the topic.
 
 ■ Correct yourself
-If you misspeak, just say it again, for example "No, I mean ...". The earlier line is dimmed and no longer used as context for later translations.
+Repeat the same sentence with one part fixed, starting with something like "No, I mean ...", and the earlier line is dimmed and no longer used as context for later translations. If you put it in completely different words, Penelope treats it as a new line and translates it as such.
 At first this reaches back up to 3 of your own lines within 25 seconds. You can change this under "Correcting yourself" in "Settings".
 
 ■ Words that may be misheard
-Words that Penelope is not sure it heard correctly get a dotted underline. If one of your own words is wrong, just say it again. For now this works only for English with the recommended speech model.
-In English conversations we measured, about 7 in 10 underlined words were really wrong. The underline catches only about a quarter of the misheard words, so a word without one can still be wrong. You can turn this off under "Misheard words" in "Settings".
+Words that Penelope is not sure it heard correctly get a dotted underline. If one of your own words is wrong, just say it again. This works for Japanese, English and 15 European languages with the recommended speech models.
+When we measured it, about 7 in 10 underlined words were really wrong in English conversations, about half in Japanese read aloud, and about 7 in 10 in 15 European languages read aloud. The underline catches only 2 or 3 in 10 of the misheard words, so a word without one can still be wrong. You can turn this off under "Misheard words" in "Settings".
 
 ■ Reviewing earlier translations
 A short line sometimes makes sense only after you hear what comes next. While nobody is speaking, Penelope translates your own lines again, up to 6 lines and 40 seconds back. Only when the meaning changes, it adds the new translation after "Maybe" below the first one, on everyone's screen and in the record.
