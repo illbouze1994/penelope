@@ -61,9 +61,7 @@ To choose the colours of names, translations and original words yourself, open "
 
 ■ Choose the models
 Penelope picks the recommended speech and translation models for the language you speak. To change them, open "Choose the models" in Settings.
-To use other models, paste a Hugging Face address under "Add a model", or choose files you have.
-Before downloading, Penelope checks the publisher's security scan, version and checksum. Files reported as dangerous or possibly altered are not downloaded, and formats that can run code when loaded are not used.
-If the app cannot open with a model you added, it goes back to the recommended one next time.
+Before downloading a model, Penelope checks the publisher's security scan, version and checksum. Files reported as dangerous or possibly altered are not downloaded.
 
 ■ Change the language
 The app starts in Japanese on a Japanese computer and in English otherwise. Switch under "Display language" in Settings, and your choice is kept. This does not affect how subtitles are translated.

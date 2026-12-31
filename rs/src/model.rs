@@ -19,6 +19,9 @@ impl Model {
     fn text(&self) -> String { format!("{}{}", esc(&self.name), if l("", "e").is_empty() { format!("（{}MB、メモリ約{}MB）", self.mb(), self.mem) } else { format!(" ({} MB, about {} MB of memory)", self.mb(), self.mem) }) }
 }
 const OWN: &str = "own/";
+/// 使う人がモデルを足せるか。細工したモデルを読ませると、読み込む部品の弱点に届きうるので、部品を新しくするまで止めておく。
+/// 止めている間は、前に足したものも使わず、おすすめで動かす。ファイルは消さない
+pub const ADD: bool = false;
 /// おすすめ。足すときはここだけを直す。公開元と検査の結果は licenses/00 About these parts.txt に控えてある
 const LIST: &[(&str, &str, &str, &str, u64, &[(&str, &str, u64, &str)])] = &[
     ("plamo08", "PLaMo 3 Translate 0.8B", "plamo", "", 700, &[("plamo08.gguf", "pfnet/plamo-3-translate-0.8b-GGUF@437115d67f543bcf630eac1cdc0735f8cdee4b2e/plamo-3-translate-0.8b-Q4_K_M.gguf", 573126848, "70891ec70dc7ab4205745a38307867c2881b99239f20327927633abfe4bc9ec6")]),
@@ -40,7 +43,7 @@ fn rec() -> impl Iterator<Item = Model> { LIST.iter().map(|(id, name, kind, lang
 fn best(lang: &str) -> &'static str { match crate::lang::find(lang).and_then(|l| l.ear.chars().next()) { Some('h') => "haas", Some('e') => "parakeet", Some('m') => "parakeet3", _ => "sense" } }
 fn book(d: &Path) -> PathBuf { d.join("own/list.json") }
 /// 使う人が足したもの
-pub fn own(d: &Path) -> Vec<Model> { std::fs::read(book(d)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default() }
+pub fn own(d: &Path) -> Vec<Model> { if !ADD { return vec![] } std::fs::read(book(d)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default() }
 /// 一覧が変わったか
 pub static NEW: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 fn keep(d: &Path, v: &[Model]) -> Result<()> { crate::log::write(&book(d), &serde_json::to_string_pretty(v)?).context(l("書き込めません", "Cannot write"))?; NEW.store(true, std::sync::atomic::Ordering::SeqCst); Ok(()) }
@@ -78,6 +81,7 @@ pub fn page(d: &Path) -> String {
 pub fn drop_own(d: &Path, id: &str) -> Result<()> { let mut v = own(d); if let Some(i) = v.iter().position(|m| m.id == id) { let m = v.remove(i); keep(d, &v)?; let _ = std::fs::remove_dir_all(d.join(&m.id)); } Ok(()) }
 /// 一覧に無いフォルダを片付ける。使っている最中に消したものは、ここで消える。取りかけのものは、続きから取れるように1週間残す
 pub fn tidy_up(d: &Path) {
+    if !ADD { return }
     let v = own(d); if !v.is_empty() || !book(d).exists() || std::fs::read(book(d)).is_ok_and(|b| serde_json::from_slice::<Vec<Model>>(&b).is_ok()) { for e in std::fs::read_dir(d.join("own")).into_iter().flatten().flatten().filter(|e| e.path().is_dir()) {
         let n = format!("{OWN}{}", e.file_name().to_string_lossy()); let fresh = std::fs::read_dir(e.path()).into_iter().flatten().flatten().any(|f| f.path().extension().is_some_and(|x| x == "part") && f.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|t| t.as_secs() < 7 * 86400)); if !fresh && !v.iter().any(|m| m.id == n) { let _ = std::fs::remove_dir_all(e.path()); }
     } }
@@ -144,6 +148,7 @@ fn probe(d: &Path, m: &Model) -> Result<String> {
 }
 /// 別のプロセスの側。結果を書いて終わる
 pub fn probed(t: &Path, d: &Path) -> Result<()> {
+    anyhow::ensure!(ADD);
     let m: Model = serde_json::from_slice(&std::fs::read(t)?)?; let r = (|| -> Result<String> {
         if m.mt() { let k = crate::mt::Mt::load(m.main(d), 4, Default::default(), &m.kind)?; let r = k.ask(k.prompt("The weather is nice today, so let's take a walk.", &[], "en", "ja", &[], &Default::default()), "", None)?; anyhow::ensure!(!r.is_empty(), "{}", l("訳が出ませんでした", "It produced no translation")); return Ok(format!("{} {}", l("試した訳:", "Test:"), r.chars().take(60).collect::<String>())) }
         let x: Vec<f32> = (0..32000).map(|i| (i as f32 * 0.05).sin() * 0.05).collect(); if m.kind == "haas" { let e = std::env::current_exe()?.with_file_name(if cfg!(windows) { "haas-gguf.exe" } else { "haas-gguf" }); crate::ear::Haas::new(e, m.main(d), "".into(), vec![], "", 4)?.hear(&x)?; } else { crate::ear::Onnx::open(d, &m, "en", 4)?.hear(&x); } Ok(String::new())
@@ -193,5 +198,7 @@ fn onnx(p: &Path) -> Result<Onx> {
     #[test] fn forms() { let d = std::env::temp_dir().join(format!("pm{}", std::process::id())); std::fs::create_dir_all(&d).unwrap(); let k = |b: &[u8], n: &str, more: &[&str]| { std::fs::write(d.join(n), b).unwrap(); kind(&d, &[&[n], more].concat().iter().map(|n| File { name: n.to_string(), ..Default::default() }).collect::<Vec<_>>()).map_err(|e| format!("{e:#}")) };
         assert_eq!(k(&onx("", None), "a.onnx", &[]).unwrap(), "sense"); assert_eq!(k(&onx("", Some("a.data")), "a.onnx", &["a.data"]).unwrap(), "sense"); for (b, w) in [(onx("evil.ops", None), "evil"), (onx("", Some("../../etc/passwd")), "passwd"), (onx("", Some("/etc/passwd")), "passwd"), (onx("", Some("b.data")), "b.data"), (f(7, &f(1, &f(5, &f(22, &f(1, &f(13, &[f(1, b"location"), f(2, b"../x")].concat())))))), "../x"), (b"\x80\x02}q\x00.".to_vec(), ""), (onx("", None)[..9].to_vec(), "")] { let e = k(&b, "a.onnx", &[]).unwrap_err(); assert!(e.contains(w), "{e}") }
         let g = |arch: &str, len: u64| { let mut v = b"GGUF".to_vec(); v.extend(3u32.to_le_bytes()); v.extend(0u64.to_le_bytes()); v.extend(1u64.to_le_bytes()); v.extend(20u64.to_le_bytes()); v.extend(b"general.architecture"); v.extend(8u32.to_le_bytes()); v.extend(len.to_le_bytes()); v.extend(arch.as_bytes()); v }; assert_eq!(k(&g("llama", 5), "m.gguf", &[]).unwrap(), "chat"); assert_eq!(k(&g("haas", 4), "m.gguf", &[]).unwrap(), "haas"); for b in [g("llama", u64::MAX), g("llama", 1 << 40), b"PK\x03\x04not a model at all......".to_vec(), vec![]] { assert!(k(&b, "m.gguf", &[]).is_err()) } let _ = std::fs::remove_dir_all(&d); }
+    #[test] fn closed() { if ADD { return } let d = std::env::temp_dir().join(format!("pc{}", std::process::id())); std::fs::create_dir_all(d.join("own/x")).unwrap(); let m = |id: &str, kind: &str| Model { id: id.into(), kind: kind.into(), files: vec![File::default()], ..Default::default() }; std::fs::write(book(&d), serde_json::to_vec(&[m("own/x", "chat"), m("own/y", "sense")]).unwrap()).unwrap();
+        assert_eq!(pick(&d, "own/x", "").id, "plamo08"); assert_eq!(pick(&d, "own/y", "ja").id, "haas"); tidy_up(&d); assert!(d.join("own/x").exists() && book(&d).exists()); let _ = std::fs::remove_dir_all(&d); }
     #[test] fn recommended() { for l in crate::lang::speak() { let c = choices(Path::new("/none"), l.code); assert_eq!(c[0].id, best(l.code), "{}", l.code); assert!(c[0].langs.iter().any(|x| x == l.code), "{}", l.code) } assert_eq!(choices(Path::new("/none"), "")[0].id, "plamo08"); assert!(rec().flat_map(|m| m.files).all(|f| f.rev.len() == 40 && f.sum.len() == 64)) }
 }
